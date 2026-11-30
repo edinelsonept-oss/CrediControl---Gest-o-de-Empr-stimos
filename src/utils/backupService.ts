@@ -6,22 +6,41 @@
 
 import { Client, Loan, EmployeeUser, SystemSettings, DatabaseBackup, AuditLog, UserProfile } from '../types';
 import { logAuditEvent } from './auditLogger';
+import { sanitizeEmployeeRecord } from './securityValidator';
 
 /**
- * Computes a lightweight deterministic checksum of payload data for tampering detection.
+ * Computes a cryptographic SHA-256 hex digest of payload data for tampering detection.
  */
-function computeDataChecksum(payload: string): string {
-  let hash = 0;
-  for (let i = 0; i < payload.length; i++) {
-    const char = payload.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0; // Convert to 32bit integer
+async function computeSha256Hex(payload: string): Promise<string> {
+  const bytes = new TextEncoder().encode(payload);
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj?.subtle) {
+    throw new Error('Web Crypto API (SHA-256) indisponível neste ambiente.');
   }
-  return `sha_chk_${Math.abs(hash).toString(16)}`;
+  const digest = await cryptoObj.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function buildCanonicalBackupPayload(
+  schemaVersion: number,
+  clients: Client[],
+  loans: Loan[],
+  employees: EmployeeUser[],
+  settings: SystemSettings
+): string {
+  return JSON.stringify({
+    schemaVersion,
+    clients,
+    loans,
+    employees,
+    settings,
+  });
 }
 
 /**
- * Generates and downloads a complete, checksummed database backup snapshot.
+ * Generates and downloads a complete, SHA-256 checksummed database backup snapshot.
  */
 export async function generateDatabaseBackup(
   clients: Client[],
@@ -31,32 +50,31 @@ export async function generateDatabaseBackup(
   user: UserProfile,
   auditLogs: AuditLog[] = []
 ): Promise<DatabaseBackup> {
-  // Sanitize employee passwords from export for security
-  const sanitizedEmployees = employees.map((emp) => ({
-    ...emp,
-    password: '[ENCRYPTED_BACKUP_HASH]',
-  }));
+  // Never export passwords or legacy credential fields
+  const sanitizedEmployees = employees.map((emp) => sanitizeEmployeeRecord(emp));
+  const schemaVersion = 2;
 
-  const rawDataToHash = JSON.stringify({
-    c: clients.length,
-    l: loans.length,
-    e: employees.length,
-    s: settings.companyName,
-  });
-
-  const checksum = computeDataChecksum(rawDataToHash);
+  const canonicalPayload = buildCanonicalBackupPayload(
+    schemaVersion,
+    clients,
+    loans,
+    sanitizedEmployees,
+    settings
+  );
+  const hexDigest = await computeSha256Hex(canonicalPayload);
+  const checksum = `sha256:${hexDigest}`;
   const now = new Date().toISOString();
 
   const backup: DatabaseBackup = {
     metadata: {
       app: 'CrediControl Gestão Financeira',
       version: '2.0.0',
-      schemaVersion: 2,
+      schemaVersion,
       exportedAt: now,
       exportedBy: `${user.name} (${user.email})`,
       totalClients: clients.length,
       totalLoans: loans.length,
-      totalEmployees: employees.length,
+      totalEmployees: sanitizedEmployees.length,
       checksum,
     },
     clients,
@@ -89,26 +107,87 @@ export async function generateDatabaseBackup(
 }
 
 /**
- * Validates a backup file before restoring.
+ * Validates a backup file asynchronously, verifying schema and SHA-256 integrity checksum.
  */
-export function validateBackupFile(content: string): {
+export async function validateBackupFile(content: string): Promise<{
   valid: boolean;
   error?: string;
   data?: DatabaseBackup;
-} {
+}> {
   try {
     const parsed = JSON.parse(content);
     if (!parsed || typeof parsed !== 'object') {
       return { valid: false, error: 'Arquivo de backup em formato inválido.' };
     }
 
-    if (!parsed.metadata || !Array.isArray(parsed.clients) || !Array.isArray(parsed.loans)) {
-      return { valid: false, error: 'Estrutura corrompida: metadados, clientes ou empréstimos ausentes.' };
+    if (
+      !parsed.metadata ||
+      typeof parsed.metadata.checksum !== 'string' ||
+      !Array.isArray(parsed.clients) ||
+      !Array.isArray(parsed.loans) ||
+      !parsed.settings ||
+      typeof parsed.settings !== 'object'
+    ) {
+      return {
+        valid: false,
+        error: 'Estrutura corrompida: metadados, checksum, clientes, empréstimos ou configurações ausentes.',
+      };
+    }
+
+    const sanitizedEmployees = Array.isArray(parsed.employees)
+      ? parsed.employees.map((emp: EmployeeUser) => sanitizeEmployeeRecord(emp))
+      : [];
+
+    const expectedChecksum = String(parsed.metadata.checksum);
+    if (!expectedChecksum.startsWith('sha256:')) {
+      return {
+        valid: false,
+        error: 'Assinatura de integridade ausente ou incompatível (esperado formato sha256:...).',
+      };
+    }
+
+    const schemaVersion = Number(parsed.metadata.schemaVersion) || 2;
+    const canonicalPayload = buildCanonicalBackupPayload(
+      schemaVersion,
+      parsed.clients,
+      parsed.loans,
+      sanitizedEmployees,
+      parsed.settings
+    );
+    const computedDigest = await computeSha256Hex(canonicalPayload);
+    const computedChecksum = `sha256:${computedDigest}`;
+
+    if (computedChecksum !== expectedChecksum) {
+      return {
+        valid: false,
+        error: 'Falha de integridade SHA-256: o arquivo de backup foi modificado ou está corrompido.',
+      };
+    }
+
+    // Validate basic structure of client and loan entries
+    for (const c of parsed.clients) {
+      if (!c || typeof c.id !== 'string' || typeof c.fullName !== 'string' || typeof c.cpf !== 'string') {
+        return { valid: false, error: 'Registro de cliente inválido no arquivo de backup.' };
+      }
+    }
+    for (const l of parsed.loans) {
+      if (
+        !l ||
+        typeof l.id !== 'string' ||
+        typeof l.clientId !== 'string' ||
+        typeof l.principalAmount !== 'number' ||
+        l.principalAmount <= 0
+      ) {
+        return { valid: false, error: 'Registro de empréstimo inválido no arquivo de backup.' };
+      }
     }
 
     return {
       valid: true,
-      data: parsed as DatabaseBackup,
+      data: {
+        ...(parsed as DatabaseBackup),
+        employees: sanitizedEmployees,
+      },
     };
   } catch (err: any) {
     return { valid: false, error: `Erro ao interpretar arquivo JSON: ${err.message}` };

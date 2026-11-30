@@ -1,21 +1,34 @@
 {
   "rules": {
-    ".read": "auth != null",
-    ".write": "auth != null",
+    ".read": false,
+    ".write": false,
     "clients": {
-      ".indexOn": ["cpf", "fullName", "createdAt"]
+      ".indexOn": ["cpf", "fullName", "createdAt"],
+      ".read": "auth != null",
+      "$clientId": {
+        ".write": "auth != null && !newData.hasChild('password')"
+      }
     },
     "loans": {
-      ".indexOn": ["clientId", "status", "dueDate", "createdAt"]
+      ".indexOn": ["clientId", "status", "dueDate", "createdAt"],
+      ".read": "auth != null",
+      "$loanId": {
+        ".write": "auth != null && !newData.hasChild('password')"
+      }
     },
     "settings": {
       ".read": "auth != null",
-      ".write": "auth != null && (auth.token.role === 'admin' || auth.token.admin === true || auth.token.email === 'admin@credicontrol.com')"
+      ".write": "auth != null && auth.token.admin === true",
+      "$settingId": {
+        ".validate": "!newData.hasChild('password')"
+      }
     },
     "audit_logs": {
-      ".read": "auth != null && (auth.token.role === 'admin' || auth.token.admin === true || auth.token.email === 'admin@credicontrol.com')",
-      ".write": "auth != null"
+      ".read": "auth != null && auth.token.admin === true",
+      "$auditId": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "!newData.hasChild('password')"
+      }
     }
-
   }
 }

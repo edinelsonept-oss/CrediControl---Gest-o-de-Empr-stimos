@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Banknote, Calculator, Calendar, DollarSign, UserCheck, CheckCircle2, MapPin, Route as RouteIcon } from 'lucide-react';
+import { X, Banknote, Calculator, Calendar, DollarSign, UserCheck, CheckCircle2, MapPin, Route as RouteIcon, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Client, PaymentFrequency } from '../types';
 import {
@@ -46,6 +46,7 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
   const [dailyFineInputStr, setDailyFineInputStr] = useState<string>('20,00');
   const [notes, setNotes] = useState<string>('');
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Sync default client if list available
   useEffect(() => {
@@ -142,15 +143,16 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const selectedClient = clients.find((c) => c.id === selectedClientId);
 
     if (!selectedClient) {
-      alert('Por favor, selecione um cliente válido.');
+      setFormError('Por favor, selecione um cliente válido.');
       return;
     }
 
     if (principalAmount <= 0) {
-      alert('O valor emprestado deve ser maior que zero.');
+      setFormError('O valor emprestado deve ser maior que zero.');
       return;
     }
 
@@ -162,28 +164,32 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
       paymentFrequency
     );
 
-    addLoan({
-      clientId: selectedClient.id,
-      clientName: selectedClient.fullName,
-      clientPhone: selectedClient.phone,
-      clientWhatsapp: selectedClient.whatsapp,
-      principalAmount: totals.principal,
-      interestRatePercent: totals.interestRatePercent,
-      interestAmount: totals.interestAmount,
-      totalOriginalAmount: totals.totalOriginalAmount,
-      loanDate,
-      dueDate,
-      paymentFrequency,
-      installmentsCount,
-      dailyFineAmount,
-      collectionRoute: paymentFrequency === 'diaria' || collectionMode === 'cobranca_externa_rota' ? collectionRoute : undefined,
-      collectionMode,
-      installments: generatedInstallments,
-      status: 'em_dia',
-      notes,
-    });
+    try {
+      addLoan({
+        clientId: selectedClient.id,
+        clientName: selectedClient.fullName,
+        clientPhone: selectedClient.phone,
+        clientWhatsapp: selectedClient.whatsapp,
+        principalAmount: totals.principal,
+        interestRatePercent: totals.interestRatePercent,
+        interestAmount: totals.interestAmount,
+        totalOriginalAmount: totals.totalOriginalAmount,
+        loanDate,
+        dueDate,
+        paymentFrequency,
+        installmentsCount,
+        dailyFineAmount,
+        collectionRoute: paymentFrequency === 'diaria' || collectionMode === 'cobranca_externa_rota' ? collectionRoute : undefined,
+        collectionMode,
+        installments: generatedInstallments,
+        status: 'em_dia',
+        notes,
+      });
 
-    setIsSuccessModalOpen(true);
+      setIsSuccessModalOpen(true);
+    } catch (err: any) {
+      setFormError(err?.message || 'Erro ao cadastrar empréstimo. Verifique os valores.');
+    }
   };
 
   const handleSuccessClose = () => {
@@ -218,6 +224,12 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          {formError && (
+            <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
           {/* Client Selection */}
           <div>
             <div className="flex items-center justify-between mb-1.5">

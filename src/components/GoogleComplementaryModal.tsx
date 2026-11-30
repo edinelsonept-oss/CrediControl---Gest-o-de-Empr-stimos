@@ -12,16 +12,26 @@ import {
   Building,
 } from 'lucide-react';
 import { EmployeeUser } from '../types';
+import {
+  isAllowedFullNameChar,
+  normalizeFullName,
+  sanitizeFullNameInput,
+  sanitizeFullNamePaste,
+  validateCpf,
+  validateEmployeeFullName,
+} from '../utils/securityValidator';
 
 interface GoogleComplementaryModalProps {
   isOpen: boolean;
   onClose: () => void;
   googleData: {
+    uid?: string;
     name: string;
     email: string;
     avatarUrl?: string;
   };
   onSubmit: (data: {
+    uid?: string;
     name: string;
     email: string;
     phone: string;
@@ -39,6 +49,7 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
   googleData,
   onSubmit,
 }) => {
+  const [fullName, setFullName] = useState(() => sanitizeFullNameInput(googleData.name || '', false));
   const [phone, setPhone] = useState('');
   const [cpf, setCpf] = useState('');
   const [address, setAddress] = useState('');
@@ -53,20 +64,28 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
     e.preventDefault();
     setError('');
 
-    if (!phone.trim()) {
-      setError('Por favor informe seu telefone / WhatsApp para contato.');
+    const nameCheck = validateEmployeeFullName(fullName);
+    if (!nameCheck.isValid) {
+      setError(nameCheck.error || 'Nome completo inválido.');
       return;
     }
 
-    if (!cpf.trim()) {
-      setError('Por favor informe seu CPF para validação cadastral.');
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setError('Por favor informe um telefone / WhatsApp válido com DDD.');
+      return;
+    }
+
+    if (!validateCpf(cpf)) {
+      setError('CPF inválido. Informe os 11 dígitos de um CPF válido.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       await onSubmit({
-        name: googleData.name,
+        uid: googleData.uid,
+        name: nameCheck.normalizedName,
         email: googleData.email,
         phone: phone.trim(),
         cpf: cpf.trim(),
@@ -137,6 +156,45 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#8BCF00]" /> Nome Completo *
+            </label>
+            <input
+              type="text"
+              required
+              value={fullName}
+              onKeyDown={(e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if (e.key === 'Dead' || e.key === 'Process' || e.key === 'Unidentified') return;
+                if (e.key.length === 1 && !isAllowedFullNameChar(e.key)) {
+                  e.preventDefault();
+                }
+              }}
+              onChange={(e) => {
+                const isComposing = (e.nativeEvent as InputEvent)?.isComposing ?? false;
+                setFullName(sanitizeFullNameInput(e.target.value, isComposing));
+              }}
+              onCompositionEnd={(e) => {
+                setFullName(sanitizeFullNameInput(e.currentTarget.value, false));
+              }}
+              onPaste={(e) => {
+                e.preventDefault();
+                const pasted = e.clipboardData?.getData('text') || '';
+                const next = sanitizeFullNamePaste(
+                  fullName,
+                  pasted,
+                  e.currentTarget.selectionStart,
+                  e.currentTarget.selectionEnd
+                );
+                setFullName(next);
+              }}
+              onBlur={() => setFullName((prev) => normalizeFullName(prev))}
+              placeholder="Ex: Carlos Oliveira"
+              className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">

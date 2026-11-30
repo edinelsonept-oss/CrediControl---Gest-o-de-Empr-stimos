@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, getLoanFinancialSummary } from '../utils/calculations';
 import { openWhatsAppChat } from '../utils/whatsapp';
+import { escapeHtml } from '../utils/securityValidator';
 
 export const MapView: React.FC = () => {
   const { clients, loans, settings, setSelectedClientDetail, setActiveTab } = useApp();
@@ -20,6 +21,9 @@ export const MapView: React.FC = () => {
 
     clients.forEach((client) => {
       if (!client.location) return;
+      const lat = Number(client.location.lat);
+      const lng = Number(client.location.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
       const clientLoans = loans.filter((l) => l.clientId === client.id);
       const hasOverdue = clientLoans.some(
@@ -39,14 +43,14 @@ export const MapView: React.FC = () => {
         iconAnchor: [13, 13],
       });
 
-      const marker = L.marker([client.location.lat, client.location.lng], { icon: customIcon }).addTo(map);
+      const marker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
 
       const popupContent = `
         <div style="font-family: sans-serif; padding: 4px; min-width: 180px;">
-          <b style="font-size: 14px; color: #000;">${client.fullName}</b><br/>
-          <span style="font-size: 11px; color: #555;">${client.address.street}, ${client.address.number}</span><br/>
-          <span style="font-size: 11px; color: #555;">${client.address.neighborhood} - ${client.address.city}</span><br/>
-          <div style="margin-top: 6px; font-[#8BCF00]; font-weight: bold; font-size: 12px;">
+          <b style="font-size: 14px; color: #000;">${escapeHtml(client.fullName)}</b><br/>
+          <span style="font-size: 11px; color: #555;">${escapeHtml(client.address.street)}, ${escapeHtml(client.address.number)}</span><br/>
+          <span style="font-size: 11px; color: #555;">${escapeHtml(client.address.neighborhood)} - ${escapeHtml(client.address.city)}</span><br/>
+          <div style="margin-top: 6px; color: #1a531b; font-weight: bold; font-size: 12px;">
             Saldo Devedor: R$ ${totalRemaining.toFixed(2)}
           </div>
         </div>

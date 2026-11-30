@@ -48,6 +48,8 @@ export const SettingsView: React.FC = () => {
   const [companyCnpj, setCompanyCnpj] = useState<string>(settings.companyCnpj || '');
 
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [confirmingSampleReset, setConfirmingSampleReset] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -84,17 +86,26 @@ export const SettingsView: React.FC = () => {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings({
-      defaultInterestRate,
-      defaultDailyFine,
-      companyName,
-      companyPhone,
-      companyWhatsapp,
-      companyAddress,
-      companyCnpj,
-    });
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    setSettingsError(null);
+    if (currentUser.role !== 'admin') {
+      setSettingsError('Apenas administradores podem alterar as configurações do sistema.');
+      return;
+    }
+    try {
+      updateSettings({
+        defaultInterestRate,
+        defaultDailyFine,
+        companyName,
+        companyPhone,
+        companyWhatsapp,
+        companyAddress,
+        companyCnpj,
+      });
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      setSettingsError(err?.message || 'Erro ao salvar configurações.');
+    }
   };
 
   const handleFileRestore = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -132,6 +143,12 @@ export const SettingsView: React.FC = () => {
       {savedSuccess && (
         <div className="bg-[#8BCF00]/20 text-[#8BCF00] p-4 rounded-2xl border border-[#8BCF00]/40 flex items-center gap-2 text-sm font-semibold">
           <CheckCircle2 className="w-5 h-5" /> Configurações salvas com sucesso!
+        </div>
+      )}
+
+      {settingsError && (
+        <div className="bg-red-500/15 text-red-400 p-4 rounded-2xl border border-red-500/30 flex items-center gap-2 text-sm font-semibold">
+          <AlertTriangle className="w-5 h-5 shrink-0" /> {settingsError}
         </div>
       )}
 
@@ -194,9 +211,10 @@ export const SettingsView: React.FC = () => {
               <label className="block text-xs font-semibold text-neutral-300 mb-1">Nome da Empresa / Credor</label>
               <input
                 type="text"
+                disabled={currentUser.role !== 'admin'}
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
               />
             </div>
 
@@ -204,9 +222,10 @@ export const SettingsView: React.FC = () => {
               <label className="block text-xs font-semibold text-neutral-300 mb-1">CNPJ / CPF</label>
               <input
                 type="text"
+                disabled={currentUser.role !== 'admin'}
                 value={companyCnpj}
                 onChange={(e) => setCompanyCnpj(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
               />
             </div>
 
@@ -214,9 +233,10 @@ export const SettingsView: React.FC = () => {
               <label className="block text-xs font-semibold text-neutral-300 mb-1">Telefone Principal</label>
               <input
                 type="text"
+                disabled={currentUser.role !== 'admin'}
                 value={companyPhone}
                 onChange={(e) => setCompanyPhone(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
               />
             </div>
 
@@ -224,9 +244,10 @@ export const SettingsView: React.FC = () => {
               <label className="block text-xs font-semibold text-neutral-300 mb-1">WhatsApp para Cobranças</label>
               <input
                 type="text"
+                disabled={currentUser.role !== 'admin'}
                 value={companyWhatsapp}
                 onChange={(e) => setCompanyWhatsapp(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
               />
             </div>
 
@@ -234,21 +255,24 @@ export const SettingsView: React.FC = () => {
               <label className="block text-xs font-semibold text-neutral-300 mb-1">Endereço Comercial</label>
               <input
                 type="text"
+                disabled={currentUser.role !== 'admin'}
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
               />
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-bold text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-[#8BCF00]/20 transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Save className="w-4 h-4" /> Salvar Configurações
-            </button>
-          </div>
+          {currentUser.role === 'admin' && (
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-bold text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-[#8BCF00]/20 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Save className="w-4 h-4" /> Salvar Configurações
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Employee Accounts Management Block */}
@@ -263,7 +287,7 @@ export const SettingsView: React.FC = () => {
                   O funcionário só consegue logar se você (Administrador) criar o usuário dele. Atualmente há{' '}
                   <strong className="text-white">{employees.length} funcionário(s) cadastrado(s)</strong> (
                   <span className="text-emerald-400 font-semibold">
-                    {employees.filter((e) => e.status === 'active').length} ativos
+                    {employees.filter((e) => e.status === 'active' || e.status === 'approved').length} ativos
                   </span>
                   ).
                 </p>
@@ -274,7 +298,7 @@ export const SettingsView: React.FC = () => {
                 onClick={() => setActiveTab('employees')}
                 className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-bold text-xs px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
               >
-                <UserPlus className="w-4 h-4" /> Gerenciar Funcionários & Senhas
+                <UserPlus className="w-4 h-4" /> Gerenciar Funcionários
               </button>
             </div>
           </div>
@@ -339,18 +363,45 @@ export const SettingsView: React.FC = () => {
               </>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Deseja restaurar os dados de demonstração originais? Essa ação substituirá os registros atuais.')) {
-                  resetToSampleData();
-                  alert('Dados demonstrativos restaurados com sucesso!');
-                }
-              }}
-              className="bg-[#FF3B30]/15 hover:bg-[#FF3B30] text-[#FF3B30] hover:text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" /> Restaurar Dados de Exemplo
-            </button>
+            {currentUser.role === 'admin' && !confirmingSampleReset && (
+              <button
+                type="button"
+                onClick={() => setConfirmingSampleReset(true)}
+                className="bg-[#FF3B30]/15 hover:bg-[#FF3B30] text-[#FF3B30] hover:text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> Restaurar Dados de Exemplo
+              </button>
+            )}
+
+            {currentUser.role === 'admin' && confirmingSampleReset && (
+              <div className="flex items-center gap-2 bg-[#FF3B30]/10 border border-[#FF3B30]/30 px-3 py-2 rounded-xl text-xs">
+                <span className="text-red-300 font-semibold">Substituir dados atuais?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      resetToSampleData();
+                      setRestoreMessage({ type: 'success', text: 'Dados demonstrativos restaurados com sucesso!' });
+                    } catch (err: any) {
+                      setRestoreMessage({ type: 'error', text: err?.message || 'Erro ao restaurar dados.' });
+                    } finally {
+                      setConfirmingSampleReset(false);
+                      setTimeout(() => setRestoreMessage(null), 5000);
+                    }
+                  }}
+                  className="bg-[#FF3B30] hover:bg-red-600 text-white font-bold px-3 py-1 rounded-lg cursor-pointer"
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingSampleReset(false)}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold px-3 py-1 rounded-lg cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

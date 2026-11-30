@@ -1,13 +1,11 @@
 import { Client, Loan, SystemSettings, UserProfile, EmployeeUser } from '../types';
 import { getTodayIso, getDateOffsetIso } from '../utils/calculations';
-import { ADMIN_EMAIL } from '../config/env';
 
 export const INITIAL_EMPLOYEES: EmployeeUser[] = [
   {
     id: 'emp_mariana',
     name: 'Mariana Silva',
     email: 'mariana@credicontrol.com',
-    password: '@Mariana123',
     role: 'employee',
     roleTitle: 'Cobradora & Operadora',
     phone: '(91) 98822-3344',
@@ -20,7 +18,6 @@ export const INITIAL_EMPLOYEES: EmployeeUser[] = [
     id: 'emp_carlos',
     name: 'Carlos Oliveira',
     email: 'carlos@credicontrol.com',
-    password: '@Carlos123',
     role: 'employee',
     roleTitle: 'Atendente de Cobrança',
     phone: '(91) 98711-5566',
@@ -35,7 +32,7 @@ export const INITIAL_USER_PROFILES: UserProfile[] = [
   {
     id: 'user_admin',
     name: 'Administrador',
-    email: ADMIN_EMAIL,
+    email: 'admin@credicontrol.com',
     role: 'admin',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
   },

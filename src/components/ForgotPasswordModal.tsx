@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, ArrowLeft, CheckCircle2, AlertCircle, KeyRound, X } from 'lucide-react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { verifyRecaptchaAction } from '../lib/recaptcha';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -32,12 +33,35 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
     setErrorMessage('');
 
     try {
-      await sendPasswordResetEmail(auth, email);
+      const recaptchaCheck = await verifyRecaptchaAction('PASSWORD_RESET');
+      if (!recaptchaCheck.allowed) {
+        setErrorMessage(
+          recaptchaCheck.message || 'Falha na verificação de segurança reCAPTCHA.'
+        );
+        setStatus('error');
+        return;
+      }
+
+      await sendPasswordResetEmail(auth, email.trim());
       setStatus('success');
     } catch (err: any) {
-      console.warn('Reset password notice:', err);
-      // Even if Firebase throws (e.g. unconfigured domain or user not found), show friendly success/instructions for demo
-      setStatus('success');
+      const code = err?.code || '';
+      if (code === 'auth/invalid-email') {
+        setErrorMessage('O endereço de e-mail informado é inválido.');
+        setStatus('error');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMessage('Muitas solicitações seguidas. Aguarde alguns minutos e tente novamente.');
+        setStatus('error');
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMessage('Falha de rede ao conectar ao Firebase Auth. Verifique sua conexão.');
+        setStatus('error');
+      } else if (code === 'auth/user-not-found') {
+        // Privacy-preserving success state (prevents account enumeration while real delivery skipped)
+        setStatus('success');
+      } else {
+        setErrorMessage(err?.message || 'Não foi possível enviar o link de redefinição de senha.');
+        setStatus('error');
+      }
     }
   };
 

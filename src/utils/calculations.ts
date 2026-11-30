@@ -243,8 +243,17 @@ export function getLoanFinancialSummary(loan: Loan, todayIso: string = getTodayI
   let totalDelayDays = 0;
   let totalFineAccrued = 0;
 
-  // Check if loan is completely paid
-  if (totalPaid >= loan.totalOriginalAmount) {
+  // Calculate delay fine first (unless contract is already settled as quitado)
+  if (loan.status !== 'quitado' && loan.dueDate && getDaysDifference(loan.dueDate, todayIso) > 0) {
+    const { delayDays, fineAmount } = calculateDelayAndFine(loan.dueDate, dailyFineRate, todayIso);
+    totalDelayDays = delayDays;
+    totalFineAccrued = fineAmount;
+  }
+
+  const requiredTotalAmount = loan.totalOriginalAmount + totalFineAccrued;
+
+  // Check if loan is completely paid (including any accrued fines)
+  if (totalPaid >= requiredTotalAmount - 0.01) {
     const remainingBalance = 0;
     const isPaid = true;
     return {
@@ -253,19 +262,12 @@ export function getLoanFinancialSummary(loan: Loan, todayIso: string = getTodayI
       remainingBalance,
       delayDays: 0,
       fineAmount: 0,
-      updatedTotalAmount: loan.totalOriginalAmount,
+      updatedTotalAmount: requiredTotalAmount,
       isOverdue: false,
       isPaid,
       status: 'quitado' as const,
-      profitObtained: totalPaid - loan.principalAmount,
+      profitObtained: Math.max(0, totalPaid - loan.principalAmount),
     };
-  }
-
-  // Calculate delay fine based on main due date or open installments
-  if (loan.dueDate && getDaysDifference(loan.dueDate, todayIso) > 0) {
-    const { delayDays, fineAmount } = calculateDelayAndFine(loan.dueDate, dailyFineRate, todayIso);
-    totalDelayDays = delayDays;
-    totalFineAccrued = fineAmount;
   }
 
   // Payment Allocation: Overdue fines paid down first, remaining applied to principal/interest

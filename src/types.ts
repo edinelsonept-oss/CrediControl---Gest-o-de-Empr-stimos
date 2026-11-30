@@ -15,7 +15,6 @@ export interface EmployeeUser {
   id: string;
   name: string;
   email: string;
-  password?: string; // Senha cadastrada (criptografada ou hash para segurança)
   role: 'employee';
   roleTitle: string; // Ex: 'Cobrador(a)', 'Operador(a) Financeiro', 'Colaborador'
   phone?: string;

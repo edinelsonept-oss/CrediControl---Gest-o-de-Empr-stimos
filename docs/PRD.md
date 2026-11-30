@@ -231,19 +231,18 @@ Contratos de empréstimo financeiro e cronograma de amortização.
 ```
 
 ### 5.3 Coleção: `employees`
-Colaboradores autorizados com perfil subordinado.
+Colaboradores autorizados com perfil subordinado (credenciais gerenciadas exclusivamente pelo Firebase Auth, nunca armazenadas no Firestore).
 ```json
 {
-  "id": "emp_uuid_789",
+  "id": "emp_uid_firebase",
   "name": "Lucas Cobrador",
   "email": "lucas.cobranca@credicontrol.com",
-  "password": "senha_segura_cadastrada",
   "role": "employee",
   "roleTitle": "Cobrador de Campo",
   "phone": "(11) 99999-8888",
-  "status": "active",
+  "status": "approved",
   "createdAt": "2026-10-02T10:00:00Z",
-  "createdByName": "Edinelson (Admin)"
+  "createdByName": "Admin"
 }
 ```
 

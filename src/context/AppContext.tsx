@@ -1,22 +1,34 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
   deleteDoc,
   onSnapshot,
+  query,
+  where,
 } from 'firebase/firestore';
 import { ref as rtdbRef, set as rtdbSet, remove as rtdbRemove, onValue } from 'firebase/database';
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  getAuth,
+} from 'firebase/auth';
 import {
   db,
   rtdb,
   auth,
+  firebaseConfig,
   handleFirestoreError,
   OperationType,
   onPermissionError,
   clearPermissionError,
+  testConnection,
 } from '../lib/firebase';
+import { isAuthorizedAdminAccount } from '../config/env';
 import {
   Client,
   Loan,
@@ -43,14 +55,15 @@ import {
   validateLoan,
   validatePayment,
   validateEmployeeFullName,
+  sanitizeEmployeeRecord,
 } from '../utils/securityValidator';
 import { logAuditEvent, getLocalAuditLogs } from '../utils/auditLogger';
 import { executeAtomicPayment } from '../utils/financialTransactions';
 import { generateDatabaseBackup, validateBackupFile } from '../utils/backupService';
 import { runDatabaseMigrations } from '../utils/dbMigrations';
 /**
- * Recursively strips undefined values so Cloud Firestore setDoc never throws
- * "Unsupported field value: undefined"
+ * Recursively strips undefined values and any legacy password keys so Cloud Firestore
+ * setDoc never throws or persists plaintext credentials.
  */
 function cleanFirestoreData<T extends Record<string, any>>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
@@ -61,6 +74,7 @@ function cleanFirestoreData<T extends Record<string, any>>(obj: T): T {
   }
   const clean: any = {};
   for (const [key, value] of Object.entries(obj)) {
+    if (key.toLowerCase() === 'password') continue;
     if (value !== undefined) {
       if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
         clean[key] = cleanFirestoreData(value);
@@ -109,8 +123,12 @@ interface AppContextType {
   // Employees Management (Created, registered and controlled by Admin)
   employees: EmployeeUser[];
   employeeNotifications: EmployeeNotification[];
-  addEmployee: (employeeData: Omit<EmployeeUser, 'id' | 'createdAt' | 'createdByName'>) => EmployeeUser;
+  addEmployee: (
+    employeeData: Omit<EmployeeUser, 'id' | 'createdAt' | 'createdByName'>,
+    initialPassword?: string
+  ) => Promise<EmployeeUser>;
   registerEmployeeApplication: (data: {
+    uid?: string;
     name: string;
     email: string;
     phone?: string;
@@ -128,7 +146,10 @@ interface AppContextType {
   updateEmployee: (id: string, employeeData: Partial<EmployeeUser>) => void;
   deleteEmployee: (id: string) => void;
   toggleEmployeeStatus: (id: string) => void;
-  authenticateEmployee: (email: string, password: string) => { success: boolean; message?: string; user?: UserProfile; employee?: EmployeeUser };
+  authenticateEmployee: (
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; message?: string; user?: UserProfile; employee?: EmployeeUser }>;
   isEmployeeEmailAllowed: (email: string) => { allowed: boolean; employee?: EmployeeUser; message?: string };
   markNotificationAsRead: (id: string) => Promise<void>;
   markAllNotificationsAsRead: () => Promise<void>;
@@ -136,7 +157,6 @@ interface AppContextType {
   clearSuspendedSessionAlert: () => void;
 
   // Actions
-  setCurrentUserRole: (role: 'admin' | 'employee') => void;
   toggleTheme: () => void;
   addClient: (client: Omit<Client, 'id' | 'createdAt'>) => Client;
   updateClient: (id: string, clientData: Partial<Client>) => void;
@@ -225,11 +245,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [employees, setEmployees] = useState<EmployeeUser[]>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY}_employees`);
-    if (!saved) return INITIAL_EMPLOYEES;
+    if (!saved) return INITIAL_EMPLOYEES.map((e) => sanitizeEmployeeRecord(e));
     try {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed)
+        ? parsed.map((e: any) => sanitizeEmployeeRecord(e))
+        : INITIAL_EMPLOYEES.map((e) => sanitizeEmployeeRecord(e));
     } catch {
-      return INITIAL_EMPLOYEES;
+      return INITIAL_EMPLOYEES.map((e) => sanitizeEmployeeRecord(e));
     }
   });
 
@@ -271,14 +294,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  const [currentUser, setCurrentUser] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_user`);
-    return saved ? JSON.parse(saved) : INITIAL_USER_PROFILES[0];
-  });
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem(`${STORAGE_KEY}_auth`) === 'true';
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile>(INITIAL_USER_PROFILES[1]);
+  // Do NOT trust localStorage alone for authentication/admin role; verified via onAuthStateChanged
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => getLocalAuditLogs());
+  const isSelfRegisteringRef = useRef<boolean>(false);
 
   // Run database migrations on mount
   useEffect(() => {
@@ -286,15 +306,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const loginWithCustomUser = (user: UserProfile) => {
-    setCurrentUser(user);
+    const sanitizedUser: UserProfile = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      avatarUrl: user.avatarUrl,
+      roleTitle: user.roleTitle,
+    };
+    setCurrentUser(sanitizedUser);
     setIsAuthenticated(true);
-    localStorage.setItem(`${STORAGE_KEY}_user`, JSON.stringify(user));
-    localStorage.setItem(`${STORAGE_KEY}_auth`, 'true');
+    localStorage.setItem(`${STORAGE_KEY}_user`, JSON.stringify(sanitizedUser));
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+    setCurrentUser(INITIAL_USER_PROFILES[1]);
     localStorage.removeItem(`${STORAGE_KEY}_auth`);
+    localStorage.removeItem(`${STORAGE_KEY}_user`);
     if (auth.currentUser) {
       auth.signOut().catch(() => {});
     }
@@ -346,124 +375,206 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsub();
   }, []);
 
-  // Synchronize Firestore & Realtime Database with app state
+  // Synchronize Firestore & Realtime Database with verified authenticated Firebase state
   useEffect(() => {
     let unsubClients: (() => void) | null = null;
     let unsubLoans: (() => void) | null = null;
     let unsubEmployees: (() => void) | null = null;
     let unsubSettings: (() => void) | null = null;
     let unsubEmployeeNotifs: (() => void) | null = null;
+    let unsubRtdbClients: (() => void) | null = null;
+    let unsubRtdbLoans: (() => void) | null = null;
+    let unsubRtdbEmployees: (() => void) | null = null;
+    let unsubRtdbSettings: (() => void) | null = null;
 
-    // 1. Realtime Database listeners (if databaseURL is configured)
-    if (rtdb) {
-      try {
-        const rtdbClientsRef = rtdbRef(rtdb, 'clients');
-        onValue(
-          rtdbClientsRef,
-          (snapshot) => {
-            const val = snapshot.val();
-            if (val) {
-              const loaded: Client[] = Array.isArray(val)
-                ? val.filter(Boolean)
-                : Object.values(val);
-              if (loaded.length > 0) {
-                setClients(loaded);
-              }
-            }
-          },
-          (err) => {
-            console.warn('Realtime Database clients sync note:', err.message);
-          }
-        );
+    const detachAllListeners = () => {
+      const unsubs = [
+        unsubClients,
+        unsubLoans,
+        unsubEmployees,
+        unsubSettings,
+        unsubEmployeeNotifs,
+        unsubRtdbClients,
+        unsubRtdbLoans,
+        unsubRtdbEmployees,
+        unsubRtdbSettings,
+      ];
+      unsubs.forEach((fn) => {
+        if (fn) {
+          try { fn(); } catch (_) {}
+        }
+      });
+      unsubClients = null;
+      unsubLoans = null;
+      unsubEmployees = null;
+      unsubSettings = null;
+      unsubEmployeeNotifs = null;
+      unsubRtdbClients = null;
+      unsubRtdbLoans = null;
+      unsubRtdbEmployees = null;
+      unsubRtdbSettings = null;
+    };
 
-        const rtdbLoansRef = rtdbRef(rtdb, 'loans');
-        onValue(
-          rtdbLoansRef,
-          (snapshot) => {
-            const val = snapshot.val();
-            if (val) {
-              const loaded: Loan[] = Array.isArray(val)
-                ? val.filter(Boolean)
-                : Object.values(val);
-              if (loaded.length > 0) {
-                setLoans(loaded);
-              }
-            }
-          },
-          (err) => {
-            console.warn('Realtime Database loans sync note:', err.message);
-          }
-        );
-
-        const rtdbEmployeesRef = rtdbRef(rtdb, 'employees');
-        onValue(
-          rtdbEmployeesRef,
-          (snapshot) => {
-            const val = snapshot.val();
-            if (val) {
-              const loaded: EmployeeUser[] = Array.isArray(val)
-                ? val.filter(Boolean)
-                : Object.values(val);
-              if (loaded.length > 0) {
-                setEmployees(loaded);
-              }
-            }
-          },
-          (err) => {
-            console.warn('Realtime Database employees sync note:', err.message);
-          }
-        );
-
-        const rtdbSettingsRef = rtdbRef(rtdb, 'settings');
-        onValue(
-          rtdbSettingsRef,
-          (snapshot) => {
-            const val = snapshot.val();
-            if (val && typeof val === 'object') {
-              setSettings((prev) => ({ ...prev, ...val }));
-            }
-          },
-          (err) => {
-            console.warn('Realtime Database settings sync note:', err.message);
-          }
-        );
-      } catch (err) {
-        console.warn('Realtime Database initialization note:', err);
-      }
-    }
-
-    // 2. Cloud Firestore listeners (strictly guarded by authenticated state)
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      // If user is unauthenticated or logged out, detach all Firestore listeners cleanly
-      if (!user) {
-        if (unsubClients) {
-          try { unsubClients(); } catch (_) {}
-          unsubClients = null;
-        }
-        if (unsubLoans) {
-          try { unsubLoans(); } catch (_) {}
-          unsubLoans = null;
-        }
-        if (unsubEmployees) {
-          try { unsubEmployees(); } catch (_) {}
-          unsubEmployees = null;
-        }
-        if (unsubSettings) {
-          try { unsubSettings(); } catch (_) {}
-          unsubSettings = null;
-        }
-        if (unsubEmployeeNotifs) {
-          try { unsubEmployeeNotifs(); } catch (_) {}
-          unsubEmployeeNotifs = null;
-        }
+    // Cloud Firestore & RTDB listeners strictly guarded by verified Firebase Auth session
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      if (isSelfRegisteringRef.current) {
         return;
+      }
+
+      if (!user) {
+        detachAllListeners();
+        setIsAuthenticated(false);
+        localStorage.removeItem(`${STORAGE_KEY}_auth`);
+        return;
+      }
+
+      const userEmail = (user.email || '').trim().toLowerCase();
+      let isUserAdmin = false;
+      try {
+        const tokenResult = await user.getIdTokenResult();
+        isUserAdmin = isAuthorizedAdminAccount({
+          claims: tokenResult.claims,
+          email: user.email,
+          emailVerified: user.emailVerified,
+        });
+      } catch (claimErr) {
+        console.warn('Admin verification note:', claimErr);
+        isUserAdmin = isAuthorizedAdminAccount({
+          email: user.email,
+          emailVerified: user.emailVerified,
+        });
+      }
+
+      // Verify employee approval before establishing authenticated session or listeners
+      let matchedEmployee: EmployeeUser | undefined = undefined;
+      if (!isUserAdmin) {
+        if (db) {
+          try {
+            const empSnap = await getDoc(doc(db, 'employees', user.uid));
+            if (empSnap.exists()) {
+              matchedEmployee = sanitizeEmployeeRecord(empSnap.data() as EmployeeUser);
+            }
+          } catch (err) {
+            console.warn('Employee profile verification note:', err);
+          }
+        }
+        if (!matchedEmployee) {
+          matchedEmployee = employees.find(
+            (e) => e.id === user.uid || e.email.trim().toLowerCase() === userEmail
+          );
+        }
+
+        const isEmpApproved =
+          matchedEmployee &&
+          (matchedEmployee.status === 'approved' || matchedEmployee.status === 'active');
+
+        if (!isEmpApproved) {
+          detachAllListeners();
+          setIsAuthenticated(false);
+          return;
+        }
+
+        const empProfile: UserProfile = {
+          id: matchedEmployee!.id || user.uid,
+          name: matchedEmployee!.name,
+          email: matchedEmployee!.email,
+          role: 'employee',
+          roleTitle: matchedEmployee!.roleTitle,
+          avatarUrl:
+            user.photoURL ||
+            matchedEmployee!.avatarUrl ||
+            'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=150&q=80',
+        };
+        setCurrentUser(empProfile);
+        setIsAuthenticated(true);
+      } else {
+        const adminProfile: UserProfile = {
+          id: user.uid,
+          name: user.displayName || 'Administrador',
+          email: user.email || '',
+          role: 'admin',
+          avatarUrl:
+            user.photoURL ||
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+        };
+        setCurrentUser(adminProfile);
+        setIsAuthenticated(true);
+      }
+
+      // Run online health-check only once authenticated
+      testConnection().catch(() => {});
+
+      // Attach Realtime Database listeners (only for authenticated approved user)
+      if (rtdb) {
+        try {
+          unsubRtdbClients = onValue(
+            rtdbRef(rtdb, 'clients'),
+            (snapshot) => {
+              const val = snapshot.val();
+              if (val) {
+                const loaded: Client[] = Array.isArray(val) ? val.filter(Boolean) : Object.values(val);
+                if (loaded.length > 0) setClients(loaded);
+              }
+            },
+            (err) => {
+              console.warn('Realtime Database clients sync note:', err.message);
+            }
+          );
+
+          unsubRtdbLoans = onValue(
+            rtdbRef(rtdb, 'loans'),
+            (snapshot) => {
+              const val = snapshot.val();
+              if (val) {
+                const loaded: Loan[] = Array.isArray(val) ? val.filter(Boolean) : Object.values(val);
+                if (loaded.length > 0) setLoans(loaded);
+              }
+            },
+            (err) => {
+              console.warn('Realtime Database loans sync note:', err.message);
+            }
+          );
+
+          if (isUserAdmin) {
+            unsubRtdbEmployees = onValue(
+              rtdbRef(rtdb, 'employees'),
+              (snapshot) => {
+                const val = snapshot.val();
+                if (val) {
+                  const loaded: EmployeeUser[] = (Array.isArray(val) ? val.filter(Boolean) : Object.values(val)).map(
+                    (emp: any) => sanitizeEmployeeRecord(emp)
+                  );
+                  if (loaded.length > 0) setEmployees(loaded);
+                }
+              },
+              (err) => {
+                console.warn('Realtime Database employees sync note:', err.message);
+              }
+            );
+          }
+
+          unsubRtdbSettings = onValue(
+            rtdbRef(rtdb, 'settings'),
+            (snapshot) => {
+              const val = snapshot.val();
+              if (val && typeof val === 'object') {
+                setSettings((prev) => ({ ...prev, ...val }));
+              }
+            },
+            (err) => {
+              console.warn('Realtime Database settings sync note:', err.message);
+            }
+          );
+        } catch (err) {
+          console.warn('Realtime Database initialization note:', err);
+        }
       }
 
       if (!db) {
         return;
       }
 
-      // User authenticated, attach listeners with smart bi-directional local recovery
+      // User authenticated, attach Cloud Firestore listeners
       if (!unsubClients) {
         try {
           unsubClients = onSnapshot(
@@ -474,33 +585,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 const remoteClients: Client[] = snapshot.docs.map((d) => d.data() as Client);
                 const remoteMap = new Map<string, Client>(remoteClients.map((c) => [c.id, c]));
 
-                // Retrieve set of explicitly deleted client IDs
                 const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_clients`);
                 const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
 
                 setClients((prevLocal) => {
-                  // Filter out any remote or local record that is marked as deleted
                   const validRemoteClients = remoteClients.filter((c) => !deletedIds.has(c.id));
-
-                  // Preserve only pending locally created clients that have not reached Firestore AND are not deleted
                   const pendingUploads = prevLocal.filter(
                     (local) => !remoteMap.has(local.id) && !deletedIds.has(local.id)
                   );
 
-                  // Push pending local records to Firestore in background
                   if (pendingUploads.length > 0 && auth.currentUser) {
                     pendingUploads.forEach((pending) => {
-                      setDoc(doc(db, 'clients', pending.id), pending).catch((err) => {
+                      setDoc(doc(db, 'clients', pending.id), cleanFirestoreData(pending)).catch((err) => {
                         console.warn('Sync pending client recovery note:', err);
                       });
                     });
                   }
 
-                  // 2. Merge: remote wins if exists, append pending local
                   return [...validRemoteClients, ...pendingUploads];
                 });
               } else {
-                // If remote collection is completely empty, do NOT re-upload initial clients if they were deleted!
                 const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_clients`);
                 const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
                 setClients((prevLocal) => prevLocal.filter((c) => !deletedIds.has(c.id)));
@@ -532,41 +636,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 const remoteLoans: Loan[] = snapshot.docs.map((d) => d.data() as Loan);
                 const remoteMap = new Map<string, Loan>(remoteLoans.map((l) => [l.id, l]));
 
-                // Retrieve set of explicitly deleted loan IDs
                 const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_loans`);
                 const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
 
                 setLoans((prevLocal) => {
-                  // Filter out any remote or local record that is marked as deleted
                   const validRemoteLoans = remoteLoans.filter((l) => !deletedIds.has(l.id));
-
-                  // Preserve only pending locally created loans that have not reached Firestore AND are not deleted
                   const pendingLoans = prevLocal.filter(
                     (local) => !remoteMap.has(local.id) && !deletedIds.has(local.id)
                   );
 
                   if (pendingLoans.length > 0 && auth.currentUser) {
                     pendingLoans.forEach((pending) => {
-                      setDoc(doc(db, 'loans', pending.id), pending).catch((err) => {
+                      setDoc(doc(db, 'loans', pending.id), cleanFirestoreData(pending)).catch((err) => {
                         console.warn('Sync pending loan recovery note:', err);
                       });
                     });
                   }
 
-                  // Merge valid remote with pending local
                   return [...validRemoteLoans, ...pendingLoans];
                 });
               } else {
-                // Remote collection is empty: this is a legitimate state (e.g. all loans deleted)
                 const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_loans`);
                 const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
-
-                setLoans((prevLocal) => {
-                  const pendingLoans = prevLocal.filter((l) => !deletedIds.has(l.id));
-                  return pendingLoans;
-                });
+                setLoans((prevLocal) => prevLocal.filter((l) => !deletedIds.has(l.id)));
               }
-
             },
             (error) => {
               if (auth.currentUser) {
@@ -584,50 +677,77 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
+      // Least-privilege listener on /employees: Admin listens to collection; employee listens only to own document
       if (!unsubEmployees) {
         try {
-          unsubEmployees = onSnapshot(
-            collection(db, 'employees'),
-            (snapshot) => {
-              setIsFirebasePermissionMissing(false);
-              if (!snapshot.empty) {
-                const remoteEmployees: EmployeeUser[] = snapshot.docs.map((d) => d.data() as EmployeeUser);
-                const remoteMap = new Map<string, EmployeeUser>(remoteEmployees.map((e) => [e.id, e]));
-
-                // Retrieve set of explicitly deleted employee IDs
-                const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_employees`);
-                const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
-
-                setEmployees((prevLocal) => {
-                  const validRemoteEmployees = remoteEmployees.filter((e) => !deletedIds.has(e.id));
-                  const pendingEmployees = prevLocal.filter(
-                    (local) => !remoteMap.has(local.id) && !deletedIds.has(local.id)
+          if (isUserAdmin) {
+            unsubEmployees = onSnapshot(
+              collection(db, 'employees'),
+              (snapshot) => {
+                setIsFirebasePermissionMissing(false);
+                if (!snapshot.empty) {
+                  const remoteEmployees: EmployeeUser[] = snapshot.docs.map((d) =>
+                    sanitizeEmployeeRecord(d.data() as EmployeeUser)
                   );
+                  const remoteMap = new Map<string, EmployeeUser>(remoteEmployees.map((e) => [e.id, e]));
 
-                  if (pendingEmployees.length > 0 && auth.currentUser) {
-                    pendingEmployees.forEach((pending) => {
-                      setDoc(doc(db, 'employees', pending.id), cleanFirestoreData(pending)).catch(() => {});
-                    });
-                  }
-                  return [...validRemoteEmployees, ...pendingEmployees];
-                });
-              } else {
-                const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_employees`);
-                const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
-                setEmployees((prevLocal) => prevLocal.filter((e) => !deletedIds.has(e.id)));
+                  const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_employees`);
+                  const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
+
+                  setEmployees((prevLocal) => {
+                    const validRemoteEmployees = remoteEmployees.filter((e) => !deletedIds.has(e.id));
+                    const pendingEmployees = prevLocal.filter(
+                      (local) => !remoteMap.has(local.id) && !deletedIds.has(local.id)
+                    );
+
+                    if (pendingEmployees.length > 0 && auth.currentUser) {
+                      pendingEmployees.forEach((pending) => {
+                        setDoc(doc(db, 'employees', pending.id), cleanFirestoreData(pending)).catch(() => {});
+                      });
+                    }
+                    return [...validRemoteEmployees, ...pendingEmployees];
+                  });
+                } else {
+                  const deletedIdsJson = localStorage.getItem(`${STORAGE_KEY}_deleted_employees`);
+                  const deletedIds = new Set<string>(deletedIdsJson ? JSON.parse(deletedIdsJson) : []);
+                  setEmployees((prevLocal) => prevLocal.filter((e) => !deletedIds.has(e.id)));
+                }
+              },
+              (error) => {
+                if (auth.currentUser) {
+                  handleFirestoreError(error, OperationType.LIST, 'employees');
+                  setIsFirebasePermissionMissing(true);
+                }
+                if (unsubEmployees) {
+                  try { unsubEmployees(); } catch (_) {}
+                  unsubEmployees = null;
+                }
               }
-            },
-            (error) => {
-              if (auth.currentUser) {
-                handleFirestoreError(error, OperationType.LIST, 'employees');
-                setIsFirebasePermissionMissing(true);
+            );
+          } else {
+            const ownEmpDocId = matchedEmployee?.id || user.uid;
+            unsubEmployees = onSnapshot(
+              doc(db, 'employees', ownEmpDocId),
+              (snapshot) => {
+                if (snapshot.exists()) {
+                  const empData = sanitizeEmployeeRecord(snapshot.data() as EmployeeUser);
+                  setEmployees((prev) => {
+                    const others = prev.filter((e) => e.id !== empData.id);
+                    return [empData, ...others];
+                  });
+                }
+              },
+              (error) => {
+                if (auth.currentUser) {
+                  handleFirestoreError(error, OperationType.GET, `employees/${ownEmpDocId}`);
+                }
+                if (unsubEmployees) {
+                  try { unsubEmployees(); } catch (_) {}
+                  unsubEmployees = null;
+                }
               }
-              if (unsubEmployees) {
-                try { unsubEmployees(); } catch (_) {}
-                unsubEmployees = null;
-              }
-            }
-          );
+            );
+          }
         } catch (err) {
           console.warn('Employees snapshot listener attach error:', err);
         }
@@ -641,13 +761,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               setIsFirebasePermissionMissing(false);
               if (snapshot.exists()) {
                 setSettings(snapshot.data() as SystemSettings);
-              } else {
-                if (auth.currentUser) {
-                  setSettings((current) => {
-                    setDoc(doc(db, 'settings', 'config'), current).catch(() => {});
-                    return current;
-                  });
-                }
+              } else if (auth.currentUser && isUserAdmin) {
+                setSettings((current) => {
+                  setDoc(doc(db, 'settings', 'config'), cleanFirestoreData(current)).catch(() => {});
+                  return current;
+                });
               }
             },
             (error) => {
@@ -666,16 +784,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
+      // Least-privilege listener on /employee_notifications
       if (!unsubEmployeeNotifs) {
         try {
+          const notifTarget = isUserAdmin
+            ? collection(db, 'employee_notifications')
+            : query(
+                collection(db, 'employee_notifications'),
+                where('employeeId', '==', matchedEmployee?.id || user.uid)
+              );
+
           unsubEmployeeNotifs = onSnapshot(
-            collection(db, 'employee_notifications'),
+            notifTarget,
             (snapshot) => {
               if (!snapshot.empty) {
                 const remoteNotifs: EmployeeNotification[] = snapshot.docs.map(
                   (d) => d.data() as EmployeeNotification
                 );
-                // Sort newest first
                 remoteNotifs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
                 setEmployeeNotifications(remoteNotifs);
               }
@@ -694,20 +819,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           console.warn('Employee notifications snapshot attach note:', err);
         }
       }
-
     });
 
     return () => {
       unsubAuth();
-      if (unsubClients) unsubClients();
-      if (unsubLoans) unsubLoans();
-      if (unsubEmployees) unsubEmployees();
-      if (unsubSettings) unsubSettings();
-      if (unsubEmployeeNotifs) unsubEmployeeNotifs();
+      detachAllListeners();
     };
   }, [retryCounter]);
 
-  // Save to local storage on change
+  // Save to local storage on change (never persist passwords)
   useEffect(() => {
     localStorage.setItem(`${STORAGE_KEY}_clients`, JSON.stringify(clients));
   }, [clients]);
@@ -717,7 +837,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [loans]);
 
   useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_employees`, JSON.stringify(employees));
+    localStorage.setItem(
+      `${STORAGE_KEY}_employees`,
+      JSON.stringify(employees.map((e) => sanitizeEmployeeRecord(e)))
+    );
   }, [employees]);
 
   useEffect(() => {
@@ -827,11 +950,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })
     .filter(Boolean) as NotificationAlert[];
 
-  const setCurrentUserRole = (role: 'admin' | 'employee') => {
-    const found = INITIAL_USER_PROFILES.find((p) => p.role === role);
-    if (found) setCurrentUser(found);
-  };
-
   const toggleTheme = () => {
     setSettings((prev) => ({
       ...prev,
@@ -843,14 +961,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // 1. Input Sanitization & Modulo 11 CPF Validation
     const valResult = validateClient(clientData, clients, false);
     if (!valResult.isValid) {
-      alert(valResult.errors.join('\n'));
       throw new Error(valResult.errors.join(' '));
     }
     const newClient: Client = valResult.sanitizedData!;
 
     setClients((prev) => [newClient, ...prev]);
     if (db && auth.currentUser) {
-      setDoc(doc(db, 'clients', newClient.id), newClient).catch((err) =>
+      setDoc(doc(db, 'clients', newClient.id), cleanFirestoreData(newClient)).catch((err) =>
         handleFirestoreError(err, OperationType.WRITE, `clients/${newClient.id}`)
       );
     }
@@ -877,15 +994,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Validate updated data
     const valResult = validateClient({ ...target, ...clientData, id }, clients, true);
     if (!valResult.isValid) {
-      alert(valResult.errors.join('\n'));
-      return;
+      throw new Error(valResult.errors.join(' '));
     }
     const sanitized = valResult.sanitizedData!;
 
     setClients((prev) => {
       const updated = prev.map((c) => (c.id === id ? sanitized : c));
       if (db && auth.currentUser) {
-        setDoc(doc(db, 'clients', id), sanitized).catch((err) =>
+        setDoc(doc(db, 'clients', id), cleanFirestoreData(sanitized)).catch((err) =>
           handleFirestoreError(err, OperationType.WRITE, `clients/${id}`)
         );
       }
@@ -911,8 +1027,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteClient = (id: string) => {
     // Role Authorization Check (Principle of Least Privilege)
     if (currentUser.role !== 'admin') {
-      alert('Operação bloqueada: Apenas administradores têm autorização para excluir clientes.');
-      return;
+      throw new Error('Operação bloqueada: Apenas administradores têm autorização para excluir clientes.');
     }
 
     const target = clients.find((c) => c.id === id);
@@ -977,14 +1092,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Financial & Foreign Key Validation
     const valResult = validateLoan(loanData, clients);
     if (!valResult.isValid) {
-      alert(valResult.errors.join('\n'));
       throw new Error(valResult.errors.join(' '));
     }
     const newLoan: Loan = valResult.sanitizedData!;
 
     setLoans((prev) => [newLoan, ...prev]);
     if (db && auth.currentUser) {
-      setDoc(doc(db, 'loans', newLoan.id), newLoan).catch((err) =>
+      setDoc(doc(db, 'loans', newLoan.id), cleanFirestoreData(newLoan)).catch((err) =>
         handleFirestoreError(err, OperationType.WRITE, `loans/${newLoan.id}`)
       );
     }
@@ -1013,7 +1127,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const target = updated.find((l) => l.id === id);
       if (target) {
         if (db && auth.currentUser) {
-          setDoc(doc(db, 'loans', id), target).catch((err) =>
+          setDoc(doc(db, 'loans', id), cleanFirestoreData(target)).catch((err) =>
             handleFirestoreError(err, OperationType.WRITE, `loans/${id}`)
           );
         }
@@ -1038,8 +1152,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteLoan = (id: string) => {
     // Role Authorization Check (Principle of Least Privilege)
     if (currentUser.role !== 'admin') {
-      alert('Operação bloqueada: Apenas administradores têm autorização para excluir empréstimos.');
-      return;
+      throw new Error('Operação bloqueada: Apenas administradores têm autorização para excluir empréstimos.');
     }
 
     const target = loans.find((l) => l.id === id);
@@ -1098,15 +1211,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetLoan = loans.find((l) => l.id === loanId);
     if (!targetLoan) return null;
 
-    // Financial Validation: prevent overpayment, negative amounts, invalid state
-    const existingPayments = targetLoan.payments || [];
-    const totalPaidSoFar = existingPayments.reduce((s, p) => s + p.amount, 0);
-    const remainingDue = Math.max(0, targetLoan.totalOriginalAmount - totalPaidSoFar);
+    const todayIso = getTodayIso();
+    // Financial Validation using remaining balance inclusive of accrued overdue fines
+    const preSummary = getLoanFinancialSummary(targetLoan, todayIso, settings.defaultDailyFine || 20);
+    const remainingDue = preSummary.remainingBalance;
 
     const valResult = validatePayment(targetLoan, amount, paymentMethod, remainingDue);
     if (!valResult.isValid) {
-      alert(valResult.errors.join('\n'));
-      return null;
+      throw new Error(valResult.errors.join(' '));
     }
 
     const safeAmount = valResult.sanitizedData!.amount;
@@ -1122,32 +1234,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    // Optimistic Local State Update
+    // Optimistic Local State Update (sequential allocation: overdue fines first, then installments)
     const paymentId = `pay_${Date.now()}`;
+    const existingPayments = targetLoan.payments || [];
     const newPayment: PaymentRecord = {
       id: paymentId,
       loanId,
       amount: safeAmount,
-      date: getTodayIso(),
+      date: todayIso,
       paymentMethod: safeMethod,
       note,
       registeredBy: currentUser.name,
     };
 
     const updatedPayments = [...existingPayments, newPayment];
-    const totalPaidNow = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
-    const newStatus = totalPaidNow >= targetLoan.totalOriginalAmount - 0.05 ? 'quitado' : targetLoan.status;
+    const remainingAfterPayment = Math.max(0, remainingDue - safeAmount);
+    const newStatus: Loan['status'] =
+      remainingAfterPayment <= 0.05
+        ? 'quitado'
+        : preSummary.isOverdue
+        ? 'em_atraso'
+        : 'em_dia';
 
-    const updatedInstallments = targetLoan.installments.map((inst) => {
-      if (inst.status !== 'paga') {
-        return {
-          ...inst,
-          paidAmount: inst.amount,
-          paidDate: getTodayIso(),
-          status: 'paga' as const,
-        };
+    const fineAbsorbed = Math.min(preSummary.fineAmount, safeAmount);
+    let allocatablePrincipal = Math.max(0, safeAmount - fineAbsorbed);
+
+    const updatedInstallments = (targetLoan.installments || []).map((inst) => {
+      if (inst.status === 'paga' || allocatablePrincipal <= 0) {
+        return newStatus === 'quitado' && inst.status !== 'paga'
+          ? { ...inst, paidAmount: inst.amount, paidDate: todayIso, status: 'paga' as const }
+          : inst;
       }
-      return inst;
+      const alreadyPaid = Number(inst.paidAmount) || 0;
+      const needed = Math.max(0, inst.amount - alreadyPaid);
+      const applyAmount = Math.min(allocatablePrincipal, needed);
+      allocatablePrincipal = Math.max(0, allocatablePrincipal - applyAmount);
+      const nextPaid = Math.round((alreadyPaid + applyAmount) * 100) / 100;
+      const isInstPaid = nextPaid >= inst.amount - 0.01 || newStatus === 'quitado';
+      return {
+        ...inst,
+        paidAmount: isInstPaid ? inst.amount : nextPaid,
+        paidDate: isInstPaid ? todayIso : inst.paidDate,
+        status: (isInstPaid ? 'paga' : inst.status) as 'paga' | 'em_dia' | 'atrasada',
+      };
     });
 
     const updatedLoan: Loan = {
@@ -1168,14 +1297,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateSettings = (newSettings: Partial<SystemSettings>) => {
     // Role Authorization Check
     if (currentUser.role !== 'admin') {
-      alert('Operação bloqueada: Apenas administradores têm autorização para alterar as configurações do sistema.');
-      return;
+      throw new Error('Operação bloqueada: Apenas administradores têm autorização para alterar as configurações do sistema.');
     }
 
     setSettings((prev) => {
       const updated = { ...prev, ...newSettings };
       if (db && auth.currentUser) {
-        setDoc(doc(db, 'settings', 'config'), updated).catch((err) =>
+        setDoc(doc(db, 'settings', 'config'), cleanFirestoreData(updated)).catch((err) =>
           handleFirestoreError(err, OperationType.WRITE, 'settings/config')
         );
       }
@@ -1193,13 +1321,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  // Employee Management (Controlled strictly by Admin)
-  const addEmployee = (
-    employeeData: Omit<EmployeeUser, 'id' | 'createdAt' | 'createdByName'>
-  ): EmployeeUser => {
+  // Employee Management (Controlled strictly by Admin, Firebase Auth via isolated secondary app)
+  const addEmployee = async (
+    employeeData: Omit<EmployeeUser, 'id' | 'createdAt' | 'createdByName'>,
+    initialPassword?: string
+  ): Promise<EmployeeUser> => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas administradores podem cadastrar funcionários.');
-      throw new Error('Operação não autorizada');
+      throw new Error('Operação não autorizada: Apenas administradores podem cadastrar funcionários.');
     }
 
     const nameValidation = validateEmployeeFullName(employeeData.name);
@@ -1207,13 +1335,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error(nameValidation.error || 'Nome completo do funcionário inválido.');
     }
 
-    const newEmployee: EmployeeUser = {
+    const cleanEmail = (employeeData.email || '').trim().toLowerCase();
+    const cleanPass = initialPassword?.trim() || '';
+
+    let provisionedUid = `emp_${Date.now()}`;
+    if (cleanPass) {
+      if (cleanPass.length < 6) {
+        throw new Error('A senha inicial deve possuir pelo menos 6 caracteres para criação no Firebase Auth.');
+      }
+      const workerName = `CrediControlProvisionWorker_${Date.now()}`;
+      const existingWorker = getApps().find((a) => a.name === workerName);
+      const secondaryApp = existingWorker || initializeApp(firebaseConfig, workerName);
+      const secondaryAuth = getAuth(secondaryApp);
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, cleanPass);
+        provisionedUid = cred.user.uid;
+      } catch (err: any) {
+        const code = err?.code || '';
+        if (code === 'auth/email-already-in-use') {
+          throw new Error('Este e-mail já possui uma conta registrada no Firebase Authentication.');
+        } else if (code === 'auth/weak-password') {
+          throw new Error('A senha escolhida é muito fraca. Utilize pelo menos 6 caracteres.');
+        } else if (code === 'auth/invalid-email') {
+          throw new Error('O endereço de e-mail informado não é válido.');
+        }
+        throw new Error(err?.message || 'Erro ao provisionar acesso do funcionário no Firebase Auth.');
+      } finally {
+        await secondaryAuth.signOut().catch(() => {});
+        await deleteApp(secondaryApp).catch(() => {});
+      }
+    }
+
+    const newEmployee: EmployeeUser = sanitizeEmployeeRecord({
       ...employeeData,
+      email: cleanEmail,
       name: nameValidation.normalizedName,
-      id: `emp_${Date.now()}`,
+      id: provisionedUid,
       createdAt: new Date().toISOString(),
       createdByName: currentUser.name || 'Edinelson (Admin)',
-    };
+    });
 
     setEmployees((prev) => [newEmployee, ...prev]);
 
@@ -1224,11 +1384,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (rtdb) {
       try {
-        rtdbSet(rtdbRef(rtdb, `employees/${newEmployee.id}`), newEmployee).catch(() => {});
+        rtdbSet(rtdbRef(rtdb, `employees/${newEmployee.id}`), cleanFirestoreData(newEmployee)).catch(() => {});
       } catch {}
     }
 
-    // Audit Trail (scrubbing sensitive password automatically)
     logAuditEvent(currentUser, 'CREATE_EMPLOYEE', 'employee', newEmployee.id, {
       name: newEmployee.name,
       email: newEmployee.email,
@@ -1240,24 +1399,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateEmployee = (id: string, employeeData: Partial<EmployeeUser>) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas administradores podem atualizar funcionários.');
-      return;
+      throw new Error('Operação não autorizada: Apenas administradores podem atualizar funcionários.');
     }
 
-    let sanitizedEmployeeData: Partial<EmployeeUser> = employeeData;
-    if (employeeData.name !== undefined) {
-      const nameValidation = validateEmployeeFullName(employeeData.name);
+    const { password: _ignoredPass, ...safePatch } = employeeData as Partial<EmployeeUser> & { password?: unknown };
+    let sanitizedEmployeeData: Partial<EmployeeUser> = safePatch;
+    if (safePatch.name !== undefined) {
+      const nameValidation = validateEmployeeFullName(safePatch.name);
       if (!nameValidation.isValid) {
         throw new Error(nameValidation.error || 'Nome completo do funcionário inválido.');
       }
       sanitizedEmployeeData = {
-        ...employeeData,
+        ...safePatch,
         name: nameValidation.normalizedName,
       };
     }
 
     setEmployees((prev) => {
-      const updated = prev.map((e) => (e.id === id ? { ...e, ...sanitizedEmployeeData } : e));
+      const updated = prev.map((e) =>
+        e.id === id ? sanitizeEmployeeRecord({ ...e, ...sanitizedEmployeeData }) : e
+      );
       const target = updated.find((e) => e.id === id);
       if (target) {
         if (db && auth.currentUser) {
@@ -1267,7 +1428,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (rtdb) {
           try {
-            rtdbSet(rtdbRef(rtdb, `employees/${id}`), target).catch(() => {});
+            rtdbSet(rtdbRef(rtdb, `employees/${id}`), cleanFirestoreData(target)).catch(() => {});
           } catch {}
         }
       }
@@ -1275,14 +1436,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     logAuditEvent(currentUser, 'UPDATE_EMPLOYEE', 'employee', id, {
-      updatedFields: Object.keys(employeeData),
+      updatedFields: Object.keys(safePatch),
     });
   };
 
   const deleteEmployee = (id: string) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas administradores podem excluir funcionários.');
-      return;
+      throw new Error('Operação não autorizada: Apenas administradores podem excluir funcionários.');
     }
 
     const target = employees.find((e) => e.id === id);
@@ -1317,14 +1477,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleEmployeeStatus = (id: string) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas administradores podem ativar/desativar funcionários.');
-      return;
+      throw new Error('Operação não autorizada: Apenas administradores podem ativar/desativar funcionários.');
     }
 
     setEmployees((prev) => {
       const updated = prev.map((e) => {
         if (e.id === id) {
-          return { ...e, status: e.status === 'active' ? ('inactive' as const) : ('active' as const) };
+          return sanitizeEmployeeRecord({
+            ...e,
+            status: e.status === 'active' || e.status === 'approved' ? ('inactive' as const) : ('active' as const),
+          });
         }
         return e;
       });
@@ -1337,7 +1499,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (rtdb) {
           try {
-            rtdbSet(rtdbRef(rtdb, `employees/${id}`), target).catch(() => {});
+            rtdbSet(rtdbRef(rtdb, `employees/${id}`), cleanFirestoreData(target)).catch(() => {});
           } catch {}
         }
       }
@@ -1345,8 +1507,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  // Register Employee Application (Self-Registration via Email/Password or Google)
+  // Register Employee Application (Self-Registration via Firebase Auth Email/Password or Google)
   const registerEmployeeApplication = async (data: {
+    uid?: string;
     name: string;
     email: string;
     phone?: string;
@@ -1381,8 +1544,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    const newEmp: EmployeeUser = {
-      id: `emp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    let firebaseUid = data.uid || '';
+    let createdEmailUser = false;
+
+    if (data.registrationMethod === 'email_password') {
+      const cleanPassword = data.password?.trim() || '';
+      if (cleanPassword.length < 6) {
+        return {
+          success: false,
+          employee: {} as EmployeeUser,
+          message: 'A senha deve possuir pelo menos 6 caracteres.',
+        };
+      }
+
+      isSelfRegisteringRef.current = true;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanPassword);
+        firebaseUid = cred.user.uid;
+        createdEmailUser = true;
+      } catch (err: any) {
+        isSelfRegisteringRef.current = false;
+        const code = err?.code || '';
+        let msg = err?.message || 'Erro ao criar conta no Firebase Authentication.';
+        if (code === 'auth/email-already-in-use') {
+          msg = 'Este e-mail já possui uma conta registrada. Tente entrar com sua senha ou recuperar a senha.';
+        } else if (code === 'auth/weak-password') {
+          msg = 'A senha é muito fraca. Utilize pelo menos 6 caracteres.';
+        } else if (code === 'auth/invalid-email') {
+          msg = 'O endereço de e-mail informado não é válido.';
+        }
+        return {
+          success: false,
+          employee: {} as EmployeeUser,
+          message: msg,
+        };
+      }
+    }
+
+    const newEmp: EmployeeUser = sanitizeEmployeeRecord({
+      id: firebaseUid || auth.currentUser?.uid || `emp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       name: cleanName,
       email: cleanEmail,
       phone: data.phone?.trim() || 'Não informado',
@@ -1394,34 +1594,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         data.avatarUrl ||
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
       registrationMethod: data.registrationMethod,
-      password: data.password ? data.password.trim() : undefined,
       role: 'employee',
       roleTitle: 'Colaborador',
       status: 'pending',
       createdAt: new Date().toISOString(),
       createdByName: 'Auto-cadastro (' + (data.registrationMethod === 'google' ? 'Google' : 'E-mail/Senha') + ')',
-    };
+    });
 
-    setEmployees((prev) => [newEmp, ...prev]);
+    try {
+      setEmployees((prev) => [newEmp, ...prev]);
 
-    if (db) {
-      setDoc(doc(db, 'employees', newEmp.id), cleanFirestoreData(newEmp)).catch((err) => {
-        console.warn('Firestore employee registration note:', err);
-      });
-    }
-
-    logAuditEvent(
-      { id: newEmp.id, name: newEmp.name, email: newEmp.email, role: 'employee' },
-      'EMPLOYEE_REGISTER',
-      'employee',
-      newEmp.id,
-      {
-        name: newEmp.name,
-        email: newEmp.email,
-        method: data.registrationMethod,
-        status: 'pending',
+      if (db && auth.currentUser) {
+        await setDoc(doc(db, 'employees', newEmp.id), cleanFirestoreData(newEmp)).catch((err) => {
+          console.warn('Firestore employee registration note:', err);
+        });
       }
-    );
+
+      logAuditEvent(
+        { id: newEmp.id, name: newEmp.name, email: newEmp.email, role: 'employee' },
+        'EMPLOYEE_REGISTER',
+        'employee',
+        newEmp.id,
+        {
+          name: newEmp.name,
+          email: newEmp.email,
+          method: data.registrationMethod,
+          status: 'pending',
+        }
+      );
+    } finally {
+      // Pending self-registered users must not keep an active authenticated session until approved
+      if (createdEmailUser || data.registrationMethod === 'google') {
+        await auth.signOut().catch(() => {});
+      }
+      isSelfRegisteringRef.current = false;
+    }
 
     return {
       success: true,
@@ -1434,8 +1641,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Administrator Action: A) PERMITIR ACESSO
   const approveEmployee = async (id: string) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas o Administrador pode aprovar cadastros.');
-      return;
+      throw new Error('Apenas o Administrador pode aprovar cadastros.');
     }
 
     const target = employees.find((e) => e.id === id);
@@ -1445,12 +1651,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nowIso = new Date().toISOString();
     const decidedByStr = `${currentUser.name} (${currentUser.email})`;
 
-    const updatedEmployee: EmployeeUser = {
+    const updatedEmployee: EmployeeUser = sanitizeEmployeeRecord({
       ...target,
       status: 'approved',
       decidedBy: decidedByStr,
       decidedAt: nowIso,
-    };
+    });
     delete (updatedEmployee as any).decisionReason;
 
     setEmployees((prev) => prev.map((e) => (e.id === id ? updatedEmployee : e)));
@@ -1495,8 +1701,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Administrator Action: B) NEGAR ACESSO
   const denyEmployee = async (id: string, reason?: string) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas o Administrador pode negar acessos.');
-      return;
+      throw new Error('Apenas o Administrador pode negar acessos.');
     }
 
     const target = employees.find((e) => e.id === id);
@@ -1507,13 +1712,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const decidedByStr = `${currentUser.name} (${currentUser.email})`;
     const cleanReason = reason?.trim();
 
-    const updatedEmployee: EmployeeUser = {
+    const updatedEmployee: EmployeeUser = sanitizeEmployeeRecord({
       ...target,
       status: 'denied',
       decidedBy: decidedByStr,
       decidedAt: nowIso,
       ...(cleanReason ? { decisionReason: cleanReason } : {}),
-    };
+    });
     if (!cleanReason) {
       delete (updatedEmployee as any).decisionReason;
     }
@@ -1561,8 +1766,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Administrator Action: C) SUSPENDER ACESSO
   const suspendEmployee = async (id: string, reason?: string) => {
     if (currentUser.role !== 'admin') {
-      alert('Apenas o Administrador pode suspender acessos.');
-      return;
+      throw new Error('Apenas o Administrador pode suspender acessos.');
     }
 
     const target = employees.find((e) => e.id === id);
@@ -1573,13 +1777,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const decidedByStr = `${currentUser.name} (${currentUser.email})`;
     const cleanReason = reason?.trim();
 
-    const updatedEmployee: EmployeeUser = {
+    const updatedEmployee: EmployeeUser = sanitizeEmployeeRecord({
       ...target,
       status: 'suspended',
       decidedBy: decidedByStr,
       decidedAt: nowIso,
       ...(cleanReason ? { decisionReason: cleanReason } : {}),
-    };
+    });
     if (!cleanReason) {
       delete (updatedEmployee as any).decisionReason;
     }
@@ -1644,23 +1848,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const authenticateEmployee = (
+  const authenticateEmployee = async (
     inputEmail: string,
     inputPassword: string
-  ): { success: boolean; message?: string; user?: UserProfile; employee?: EmployeeUser } => {
+  ): Promise<{ success: boolean; message?: string; user?: UserProfile; employee?: EmployeeUser }> => {
     const cleanEmail = inputEmail.trim().toLowerCase();
-    const cleanPass = inputPassword.trim();
+    const cleanPass = inputPassword;
 
-    const employee = employees.find((e) => e.email.trim().toLowerCase() === cleanEmail);
-
-    if (!employee) {
+    if (!cleanEmail || !cleanPass) {
       return {
         success: false,
-        message: 'Acesso não localizado: Este e-mail não possui cadastro no CrediControl. Solicite seu cadastro ou cadastre-se para aprovação.',
+        message: 'Preencha seu e-mail e senha de acesso.',
+      };
+    }
+
+    let fbUser;
+    try {
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, cleanPass);
+      fbUser = cred.user;
+    } catch (fbErr: any) {
+      const fbCode = fbErr?.code || '';
+      if (fbCode === 'auth/wrong-password' || fbCode === 'auth/invalid-credential' || fbCode === 'auth/user-not-found') {
+        return {
+          success: false,
+          message: 'E-mail ou senha inválidos. Verifique suas credenciais ou utilize "Esqueci a senha".',
+        };
+      }
+      if (fbCode === 'auth/user-disabled') {
+        return { success: false, message: 'Esta conta foi desativada no Firebase Authentication.' };
+      }
+      if (fbCode === 'auth/too-many-requests') {
+        return {
+          success: false,
+          message: 'Muitas tentativas malsucedidas. Aguarde alguns minutos ou redefina sua senha.',
+        };
+      }
+      if (fbCode === 'auth/network-request-failed') {
+        return {
+          success: false,
+          message: 'Falha de conexão com os servidores de autenticação do Firebase.',
+        };
+      }
+      return {
+        success: false,
+        message: fbErr?.message || 'Erro de autenticação no Firebase.',
+      };
+    }
+
+    // Look up verified employee profile in Firestore first, then local fallback
+    let employee: EmployeeUser | undefined = undefined;
+    if (db) {
+      try {
+        const empSnap = await getDoc(doc(db, 'employees', fbUser.uid));
+        if (empSnap.exists()) {
+          employee = sanitizeEmployeeRecord(empSnap.data() as EmployeeUser);
+        }
+      } catch (err) {
+        console.warn('Firestore employee lookup note:', err);
+      }
+    }
+    if (!employee) {
+      employee = employees.find(
+        (e) => e.id === fbUser.uid || e.email.trim().toLowerCase() === cleanEmail
+      );
+    }
+
+    if (!employee) {
+      await auth.signOut().catch(() => {});
+      return {
+        success: false,
+        message: 'Acesso não localizado: Este e-mail não possui ficha de funcionário aprovada no CrediControl.',
       };
     }
 
     if (employee.status === 'pending') {
+      await auth.signOut().catch(() => {});
       return {
         success: false,
         message: 'PENDING',
@@ -1669,6 +1931,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (employee.status === 'denied') {
+      await auth.signOut().catch(() => {});
       return {
         success: false,
         message: 'DENIED',
@@ -1677,6 +1940,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (employee.status === 'suspended' || employee.status === 'inactive') {
+      await auth.signOut().catch(() => {});
       return {
         success: false,
         message: 'SUSPENDED',
@@ -1684,21 +1948,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    // Only approved/active status reaches password verification
-    if (employee.password && employee.password !== cleanPass) {
-      return {
-        success: false,
-        message: 'Senha incorreta para este funcionário.',
-        employee,
-      };
-    }
-
     const userProfile: UserProfile = {
-      id: employee.id,
+      id: employee.id || fbUser.uid,
       name: employee.name,
       email: employee.email,
       role: 'employee',
       avatarUrl:
+        fbUser.photoURL ||
         employee.avatarUrl ||
         'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=150&q=80',
       roleTitle: employee.roleTitle,
@@ -1752,22 +2008,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetToSampleData = () => {
+    if (currentUser.role !== 'admin') {
+      throw new Error('Operação não autorizada: Apenas administradores podem restaurar os dados.');
+    }
+
+    const sanitizedEmployees = INITIAL_EMPLOYEES.map((e) => sanitizeEmployeeRecord(e));
     setClients(INITIAL_CLIENTS);
     setLoans(INITIAL_LOANS);
     setSettings(INITIAL_SETTINGS);
-    setEmployees(INITIAL_EMPLOYEES);
+    setEmployees(sanitizedEmployees);
     localStorage.removeItem(`${STORAGE_KEY}_clients`);
     localStorage.removeItem(`${STORAGE_KEY}_loans`);
     localStorage.removeItem(`${STORAGE_KEY}_settings`);
     localStorage.removeItem(`${STORAGE_KEY}_employees`);
     localStorage.removeItem(`${STORAGE_KEY}_deleted_loans`);
 
-    if (db) {
-
-      INITIAL_CLIENTS.forEach((c) => setDoc(doc(db, 'clients', c.id), c).catch(() => {}));
-      INITIAL_LOANS.forEach((l) => setDoc(doc(db, 'loans', l.id), l).catch(() => {}));
-      INITIAL_EMPLOYEES.forEach((e) => setDoc(doc(db, 'employees', e.id), e).catch(() => {}));
-      setDoc(doc(db, 'settings', 'config'), INITIAL_SETTINGS).catch(() => {});
+    if (db && auth.currentUser) {
+      INITIAL_CLIENTS.forEach((c) => setDoc(doc(db, 'clients', c.id), cleanFirestoreData(c)).catch(() => {}));
+      INITIAL_LOANS.forEach((l) => setDoc(doc(db, 'loans', l.id), cleanFirestoreData(l)).catch(() => {}));
+      sanitizedEmployees.forEach((e) => setDoc(doc(db, 'employees', e.id), cleanFirestoreData(e)).catch(() => {}));
+      setDoc(doc(db, 'settings', 'config'), cleanFirestoreData(INITIAL_SETTINGS)).catch(() => {});
     }
 
     logAuditEvent(currentUser, 'UPDATE_SETTINGS', 'settings', 'config', {
@@ -1784,12 +2044,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: 'Operação não autorizada: Apenas administradores podem restaurar backups.' };
     }
 
-    const val = validateBackupFile(fileContent);
+    const val = await validateBackupFile(fileContent);
     if (!val.valid || !val.data) {
       return { success: false, message: val.error || 'Arquivo de backup corrompido ou inválido.' };
     }
 
     const backup = val.data;
+    const sanitizedEmployees = (backup.employees || []).map((e) => sanitizeEmployeeRecord(e));
 
     // Apply restored state
     setClients(backup.clients);
@@ -1797,16 +2058,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem(`${STORAGE_KEY}_deleted_loans`);
     if (backup.settings) setSettings(backup.settings);
 
-    if (backup.employees && backup.employees.length > 0) setEmployees(backup.employees);
+    if (sanitizedEmployees.length > 0) setEmployees(sanitizedEmployees);
 
     // Sync to Firestore
-    if (db) {
-      backup.clients.forEach((c) => setDoc(doc(db, 'clients', c.id), c).catch(() => {}));
-      backup.loans.forEach((l) => setDoc(doc(db, 'loans', l.id), l).catch(() => {}));
-      if (backup.settings) setDoc(doc(db, 'settings', 'config'), backup.settings).catch(() => {});
-      if (backup.employees) {
-        backup.employees.forEach((e) => setDoc(doc(db, 'employees', e.id), e).catch(() => {}));
-      }
+    if (db && auth.currentUser) {
+      backup.clients.forEach((c) => setDoc(doc(db, 'clients', c.id), cleanFirestoreData(c)).catch(() => {}));
+      backup.loans.forEach((l) => setDoc(doc(db, 'loans', l.id), cleanFirestoreData(l)).catch(() => {}));
+      if (backup.settings) setDoc(doc(db, 'settings', 'config'), cleanFirestoreData(backup.settings)).catch(() => {});
+      sanitizedEmployees.forEach((e) => setDoc(doc(db, 'employees', e.id), cleanFirestoreData(e)).catch(() => {}));
     }
 
     await logAuditEvent(currentUser, 'DATABASE_RESTORE', 'backup', `restore_${Date.now()}`, {
@@ -1851,7 +2110,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsPaymentModalOpen,
         activeLoanForPayment,
         setActiveLoanForPayment,
-        setCurrentUserRole,
         toggleTheme,
         addClient,
         updateClient,

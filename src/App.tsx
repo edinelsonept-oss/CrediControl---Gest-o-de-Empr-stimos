@@ -16,6 +16,7 @@ import { SettingsView } from './components/SettingsView';
 import { EmployeesView } from './components/EmployeesView';
 import { LoginView } from './components/LoginView';
 import { FirebaseSyncBanner } from './components/FirebaseSyncBanner';
+import { CrediControlAIView } from './modules/ai/CrediControlAIView';
 import { Client } from './types';
 
 function AppContent() {
@@ -96,6 +97,7 @@ function AppContent() {
 
           {activeTab === 'loans' && <LoanList />}
           {activeTab === 'map' && <MapView />}
+          {activeTab === 'ai' && <CrediControlAIView />}
           {activeTab === 'reports' && <ReportsView />}
           {activeTab === 'employees' && (currentUser.role === 'admin' ? <EmployeesView /> : <Dashboard />)}
           {activeTab === 'settings' && <SettingsView />}

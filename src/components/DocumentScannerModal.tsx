@@ -21,6 +21,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { Client, ClientDocument } from '../types';
+import { aiService } from '../services/aiService';
+import { AIScannerAnalysisResult } from '../types/ai';
 
 interface DocumentScannerModalProps {
   isOpen: boolean;
@@ -71,6 +73,10 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   const [docTitle, setDocTitle] = useState('');
   const [docNotes, setDocNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isAnalyzingAI, setIsAnalyzingAI] = useState(false);
+  const [aiAnalysisResult, setAiAnalysisResult] = useState<AIScannerAnalysisResult | null>(null);
+  const [aiAnalysisError, setAiAnalysisError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -583,14 +589,38 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setDocFileType('image');
     setRotationDegrees(0);
     setSelectedFilter('original');
+    setAiAnalysisResult(null);
+    setAiAnalysisError(null);
     setMode('camera');
     startCameraStream();
+  };
+
+  const handleAnalyzeWithAI = async () => {
+    if (!processedImageUrl || docFileType !== 'image' || isAnalyzingAI) return;
+    setIsAnalyzingAI(true);
+    setAiAnalysisError(null);
+    try {
+      const res = await aiService.analyzeDocumentImage({
+        imageDataUrl: processedImageUrl,
+        documentHint: docType,
+        clientFirstName: client.fullName.split(' ')[0],
+      });
+      setAiAnalysisResult(res.result);
+      if (!docNotes.trim() && res.result.resumoDocumento) {
+        setDocNotes(`IA (${res.result.tipoDocumentoIdentificado}): ${res.result.resumoDocumento}`);
+      }
+    } catch (err: any) {
+      setAiAnalysisError(err?.message || 'Não foi possível analisar o documento com IA.');
+    } finally {
+      setIsAnalyzingAI(false);
+    }
   };
 
   const handleSaveToProfile = async () => {
     if (!processedImageUrl) return;
 
     setIsSaving(true);
+    setSaveError(null);
     try {
       const newDocument: ClientDocument = {
         id: `doc_${Date.now()}`,
@@ -606,7 +636,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       onClose();
     } catch (err) {
       console.error('Error saving scanned document:', err);
-      alert('Erro ao salvar documento no perfil. Tente novamente.');
+      setSaveError('Erro ao salvar documento no perfil. Tente novamente.');
     } finally {
       setIsSaving(false);
     }
@@ -994,6 +1024,78 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                     className="w-full bg-neutral-950 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
+
+                {/* Optional CrediControl AI Document Reading (Image only) */}
+                {docFileType === 'image' && (
+                  <div className="pt-2 border-t border-neutral-800 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-neutral-400">
+                        Leitura inteligente opcional com proteção LGPD
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAnalyzeWithAI}
+                        disabled={isAnalyzingAI}
+                        className="px-3 py-1.5 rounded-xl bg-[#8BCF00]/15 hover:bg-[#8BCF00]/25 border border-[#8BCF00]/30 text-[#8BCF00] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        {isAnalyzingAI ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            Analisando com IA...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Analisar com CrediControl AI
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {aiAnalysisError && (
+                      <div className="p-2.5 rounded-xl bg-[#FF3B30]/10 border border-[#FF3B30]/30 text-[11px] text-[#FF3B30] flex items-center gap-2">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{aiAnalysisError}</span>
+                      </div>
+                    )}
+
+                    {saveError && (
+                      <div className="p-2.5 rounded-xl bg-[#FF3B30]/10 border border-[#FF3B30]/30 text-[11px] text-[#FF3B30] flex items-center gap-2">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{saveError}</span>
+                      </div>
+                    )}
+
+                    {aiAnalysisResult && (
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-[#8BCF00]/30 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#8BCF00]">
+                            {aiAnalysisResult.tipoDocumentoIdentificado}
+                          </span>
+                          <span className="text-[10px] uppercase text-neutral-400">
+                            Confiança: {aiAnalysisResult.confiancaLeitura}
+                          </span>
+                        </div>
+                        <p className="text-neutral-300 text-[11px]">
+                          {aiAnalysisResult.resumoDocumento}
+                        </p>
+                        {aiAnalysisResult.dadosExtraidos.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {aiAnalysisResult.dadosExtraidos.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className="bg-neutral-900 rounded-lg px-2.5 py-1.5 text-[11px]"
+                              >
+                                <span className="text-neutral-400">{item.campo}: </span>
+                                <span className="text-white font-semibold">{item.valor}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

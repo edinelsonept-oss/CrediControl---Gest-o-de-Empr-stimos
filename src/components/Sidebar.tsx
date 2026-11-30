@@ -15,6 +15,7 @@ import {
   Building2,
   LogOut,
   UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { verifyLoansDueToday } from '../utils/dueDateVerifier';
@@ -66,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
     },
     { id: 'reports', label: 'Relatórios PDF/Excel', icon: FileBarChart },
     { id: 'map', label: 'Mapa de Clientes', icon: MapPin },
+    { id: 'ai', label: 'CrediControl AI', icon: Sparkles },
     ...(currentUser.role === 'admin'
       ? [{ id: 'employees', label: 'Funcionários & Acessos', icon: UserCheck }]
       : []),

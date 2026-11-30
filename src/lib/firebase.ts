@@ -11,12 +11,35 @@ import {
   Auth,
 } from 'firebase/auth';
 import { getAnalytics, isSupported } from 'firebase/analytics';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from 'firebase/app-check';
 import firebaseConfigJson from '../../firebase-applet-config.json';
+import { RECAPTCHA_ENTERPRISE_SITE_KEY } from './recaptcha';
 
 export const firebaseConfig = firebaseConfigJson;
 
 // Initialize Firebase App
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+
+// Initialize Firebase App Check with Google reCAPTCHA Enterprise (browser-only, idempotent)
+export let appCheck: AppCheck | null = null;
+if (typeof window !== 'undefined' && RECAPTCHA_ENTERPRISE_SITE_KEY) {
+  const globalWin = window as any;
+  if (!globalWin.__CC_APP_CHECK_INITIALIZED__) {
+    globalWin.__CC_APP_CHECK_INITIALIZED__ = true;
+    try {
+      appCheck = initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_ENTERPRISE_SITE_KEY),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch (appCheckErr) {
+      console.warn(
+        'Firebase App Check initialization notice:',
+        appCheckErr instanceof Error ? appCheckErr.message : String(appCheckErr)
+      );
+      appCheck = null;
+    }
+  }
+}
 
 // Initialize Services
 let firestoreInstance: any = null;
@@ -60,20 +83,16 @@ try {
 export const auth = authInstance;
 
 
-// Connection validation
-async function testConnection() {
+// Connection validation (triggered after authentication or manual retry)
+export async function testConnection() {
   try {
-    if (db) {
+    if (db && auth.currentUser) {
       const { getDocFromServer } = await import('firebase/firestore');
       await getDocFromServer(doc(db, 'test', 'connection'));
     }
   } catch (error) {
-    // When offline or before rules are published in console, fail silently without spamming console errors
     console.warn('Firebase online connection check info:', error instanceof Error ? error.message : String(error));
   }
-}
-if (typeof window !== 'undefined') {
-  testConnection();
 }
 
 // ==========================================

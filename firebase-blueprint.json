@@ -2,101 +2,184 @@
   "entities": {
     "Client": {
       "title": "Client",
-      "description": "Borrower client profile",
+      "description": "Borrower client profile with encrypted-at-rest PII and document references",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "fullName": { "type": "string" },
-        "cpfCnpj": { "type": "string" },
-        "phone": { "type": "string" },
-        "whatsapp": { "type": "string" },
-        "email": { "type": "string" },
-        "createdAt": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "cpf": { "type": "string", "maxLength": 30 },
+        "rg": { "type": "string", "maxLength": 30 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["fullName", "cpfCnpj"]
+      "required": ["id", "fullName", "cpf", "createdAt"]
     },
     "Loan": {
       "title": "Loan",
-      "description": "Loan contract details",
+      "description": "Loan contract details, deterministic interest/fine parameters, and payment ledger",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "clientId": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "clientName": { "type": "string", "maxLength": 150 },
         "principalAmount": { "type": "number" },
         "interestRatePercent": { "type": "number" },
-        "status": { "type": "string" },
-        "createdAt": { "type": "string" }
+        "status": {
+          "type": "string",
+          "enum": ["em_dia", "proximo_vencimento", "em_atraso", "quitado"]
+        },
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["clientId", "principalAmount"]
+      "required": ["id", "clientId", "clientName", "principalAmount", "status", "createdAt"]
     },
     "Settings": {
       "title": "Settings",
-      "description": "System configuration",
+      "description": "System and schema version configuration (no credentials)",
       "type": "object",
       "properties": {
-        "companyName": { "type": "string" },
-        "companyPhone": { "type": "string" }
+        "defaultInterestRate": { "type": "number" },
+        "defaultDailyFine": { "type": "number" },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "companyPhone": { "type": "string", "maxLength": 40 },
+        "companyWhatsapp": { "type": "string", "maxLength": 40 },
+        "companyAddress": { "type": "string", "maxLength": 240 },
+        "companyCnpj": { "type": "string", "maxLength": 30 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 400 }
       }
     },
     "Employee": {
       "title": "Employee",
-      "description": "Employee user account and registration applications",
+      "description": "Employee user profile and approval workflow record (Firebase Auth handles credentials separately)",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "role": { "type": "string" },
-        "roleTitle": { "type": "string" },
-        "phone": { "type": "string" },
-        "cpf": { "type": "string" },
-        "address": { "type": "string" },
-        "city": { "type": "string" },
-        "birthDate": { "type": "string" },
-        "avatarUrl": { "type": "string" },
-        "registrationMethod": { "type": "string" },
-        "status": { "type": "string" },
-        "createdAt": { "type": "string" },
-        "decisionReason": { "type": "string" },
-        "decidedBy": { "type": "string" },
-        "decidedAt": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "pattern": "^[A-Za-zÀ-ÖØ-öø-ÿ]+( [A-Za-zÀ-ÖØ-öø-ÿ]+)+$"
+        },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["employee"] },
+        "roleTitle": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "cpf": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 200 },
+        "city": { "type": "string", "maxLength": 100 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "registrationMethod": { "type": "string", "enum": ["google", "email_password"] },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "denied", "suspended", "active", "inactive"]
+        },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "decisionReason": { "type": "string", "maxLength": 500 },
+        "decidedBy": { "type": "string", "maxLength": 160 },
+        "decidedAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["name", "email", "status"]
+      "required": ["id", "name", "email", "role", "status", "createdAt"]
     },
     "EmployeeNotification": {
       "title": "EmployeeNotification",
       "description": "System and administrative notification for employees",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "employeeId": { "type": "string" },
-        "employeeEmail": { "type": "string" },
-        "title": { "type": "string" },
-        "message": { "type": "string" },
-        "type": { "type": "string" },
-        "reason": { "type": "string" },
-        "createdAt": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "employeeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "employeeEmail": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["approval", "rejection", "suspension", "info"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
         "read": { "type": "boolean" },
-        "actionLabel": { "type": "string" }
+        "actionLabel": { "type": "string", "maxLength": 80 }
       },
-      "required": ["employeeId", "title", "message", "type", "createdAt"]
+      "required": ["id", "employeeId", "title", "message", "type", "createdAt", "read"]
     },
     "AuditLog": {
       "title": "AuditLog",
-      "description": "Immutable audit trail of security and business actions",
+      "description": "Append-only immutable audit trail of security and business actions",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "action": { "type": "string" },
-        "entityType": { "type": "string" },
-        "entityId": { "type": "string" },
-        "userId": { "type": "string" },
-        "userName": { "type": "string" },
-        "userEmail": { "type": "string" },
-        "userRole": { "type": "string" },
-        "timestamp": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 150 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userRole": { "type": "string", "enum": ["admin", "employee", "system"] },
+        "timestamp": { "type": "string", "maxLength": 64 }
       },
-      "required": ["action", "entityType", "entityId", "userId", "timestamp"]
+      "required": ["id", "action", "entityType", "entityId", "userId", "timestamp"]
+    },
+    "AIConversation": {
+      "title": "AIConversation",
+      "description": "Persisted CrediControl AI conversation history per authenticated user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userName": { "type": "string", "maxLength": 150 },
+        "userRole": { "type": "string", "enum": ["admin", "employee"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "module": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "userId", "userRole", "title", "module", "createdAt", "updatedAt"]
+    },
+    "AIUsageLog": {
+      "title": "AIUsageLog",
+      "description": "Immutable usage and token consumption tracking for OpenAI Responses API requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userName": { "type": "string", "maxLength": 150 },
+        "userRole": { "type": "string", "enum": ["admin", "employee"] },
+        "module": { "type": "string", "maxLength": 40 },
+        "model": { "type": "string", "maxLength": 60 },
+        "inputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "totalTokens": { "type": "number" },
+        "success": { "type": "boolean" },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "dateKey": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "userId", "module", "model", "totalTokens", "success", "createdAt", "dateKey"]
+    },
+    "AISettings": {
+      "title": "AISettings",
+      "description": "Administrative preferences and rate limits for CrediControl AI (no API secrets)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "model": { "type": "string", "enum": ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"] },
+        "temperature": { "type": "number" },
+        "maxOutputTokens": { "type": "number" },
+        "dailyRequestLimitAdmin": { "type": "number" },
+        "dailyRequestLimitEmployee": { "type": "number" },
+        "maskPiiBeforeAI": { "type": "boolean" },
+        "collectionTone": { "type": "string", "enum": ["amigavel", "profissional", "firme", "negociacao"] },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["id", "enabled", "model", "dailyRequestLimitAdmin", "dailyRequestLimitEmployee"]
     }
   },
   "firestore": {
@@ -110,7 +193,7 @@
     },
     "employees": {
       "schema": { "$ref": "#/entities/Employee" },
-      "description": "Collection of employee users created by administrator"
+      "description": "Collection of employee users managed by administrator (zero password fields)"
     },
     "employee_notifications": {
       "schema": { "$ref": "#/entities/EmployeeNotification" },
@@ -123,6 +206,18 @@
     "audit_logs": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Append-only immutable audit log collection for security and compliance"
+    },
+    "ai_conversations": {
+      "schema": { "$ref": "#/entities/AIConversation" },
+      "description": "Conversation threads with CrediControl AI scoped by userId"
+    },
+    "ai_usage_logs": {
+      "schema": { "$ref": "#/entities/AIUsageLog" },
+      "description": "Append-only usage and token consumption records for CrediControl AI"
+    },
+    "ai_settings": {
+      "schema": { "$ref": "#/entities/AISettings" },
+      "description": "Administrative configuration for CrediControl AI module"
     }
   }
 }

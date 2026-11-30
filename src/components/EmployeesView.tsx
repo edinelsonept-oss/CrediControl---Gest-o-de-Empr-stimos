@@ -28,9 +28,10 @@ import {
   CreditCard,
   RotateCcw,
 } from 'lucide-react';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 import { useApp } from '../context/AppContext';
 import { EmployeeUser } from '../types';
-import { ADMIN_EMAIL } from '../config/env';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { EmployeeDetailModal } from './EmployeeDetailModal';
 import { ReasonModal } from './ReasonModal';
@@ -62,8 +63,8 @@ export const EmployeesView: React.FC = () => {
   const [editingEmployee, setEditingEmployee] = useState<EmployeeUser | null>(null);
   const [employeeToDelete, setEmployeeToDelete] = useState<EmployeeUser | null>(null);
   const [selectedEmployeeForDetail, setSelectedEmployeeForDetail] = useState<EmployeeUser | null>(null);
-  const [visiblePasswords, setVisiblePasswords] = useState<{ [key: string]: boolean }>({});
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [isSavingForm, setIsSavingForm] = useState(false);
 
   // Browser history & back button integration for detail view
   const handleOpenDetail = (emp: EmployeeUser) => {
@@ -132,13 +133,6 @@ export const EmployeesView: React.FC = () => {
     setTimeout(() => setFeedbackMessage(null), 4000);
   };
 
-  const togglePasswordVisibility = (id: string) => {
-    setVisiblePasswords((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
   const handleOpenCreateModal = () => {
     setEditingEmployee(null);
     setFormData({
@@ -162,7 +156,7 @@ export const EmployeesView: React.FC = () => {
     setFormData({
       name: emp.name,
       email: emp.email,
-      password: emp.password || '',
+      password: '',
       roleTitle: emp.roleTitle || 'Cobrador(a)',
       phone: emp.phone || '',
       cpf: emp.cpf || '',
@@ -184,7 +178,7 @@ export const EmployeesView: React.FC = () => {
     setFormData((prev) => ({ ...prev, password: generated }));
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -198,13 +192,13 @@ export const EmployeesView: React.FC = () => {
     const cleanEmail = formData.email.trim().toLowerCase();
     const cleanPassword = formData.password.trim();
 
-    if (!cleanEmail || !cleanPassword) {
-      setFormError('Preencha o e-mail e senha do funcionário.');
+    if (!cleanEmail) {
+      setFormError('Preencha o e-mail de acesso do funcionário.');
       return;
     }
 
-    if (cleanEmail === ADMIN_EMAIL.toLowerCase()) {
-      setFormError(`O e-mail ${ADMIN_EMAIL} é reservado exclusivamente para o Administrador.`);
+    if (currentUser.email && cleanEmail === currentUser.email.trim().toLowerCase()) {
+      setFormError('Este e-mail pertence ao Administrador conectado no momento.');
       return;
     }
 
@@ -216,17 +210,17 @@ export const EmployeesView: React.FC = () => {
       return;
     }
 
-    if (cleanPassword.length < 4) {
-      setFormError('A senha de acesso deve possuir pelo menos 4 caracteres.');
+    if (!editingEmployee && cleanPassword.length < 6) {
+      setFormError('A senha de acesso inicial deve possuir pelo menos 6 caracteres.');
       return;
     }
 
+    setIsSavingForm(true);
     try {
       if (editingEmployee) {
         updateEmployee(editingEmployee.id, {
           name: cleanName,
           email: cleanEmail,
-          password: cleanPassword,
           roleTitle: formData.roleTitle,
           phone: formData.phone.trim() || 'Não informado',
           cpf: formData.cpf.trim() || 'Não informado',
@@ -236,30 +230,43 @@ export const EmployeesView: React.FC = () => {
         });
         showFeedback(`Funcionário "${cleanName}" atualizado com sucesso!`);
       } else {
-        addEmployee({
-          name: cleanName,
-          email: cleanEmail,
-          password: cleanPassword,
-          role: 'employee',
-          roleTitle: formData.roleTitle,
-          phone: formData.phone.trim() || 'Não informado',
-          cpf: formData.cpf.trim() || 'Não informado',
-          address: formData.address.trim() || 'Não informado',
-          city: formData.city.trim() || 'Salinópolis',
-          birthDate: formData.birthDate.trim() || 'Não informado',
-          status: 'approved',
-          registrationMethod: 'email_password',
-          avatarUrl:
-            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
-        });
-        showFeedback(`Login do funcionário "${cleanName}" cadastrado com status APROVADO!`);
+        await addEmployee(
+          {
+            name: cleanName,
+            email: cleanEmail,
+            role: 'employee',
+            roleTitle: formData.roleTitle,
+            phone: formData.phone.trim() || 'Não informado',
+            cpf: formData.cpf.trim() || 'Não informado',
+            address: formData.address.trim() || 'Não informado',
+            city: formData.city.trim() || 'Salinópolis',
+            birthDate: formData.birthDate.trim() || 'Não informado',
+            status: 'approved',
+            registrationMethod: 'email_password',
+            avatarUrl:
+              'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
+          },
+          cleanPassword
+        );
+        showFeedback(`Login do funcionário "${cleanName}" provisionado no Firebase Auth com status APROVADO!`);
       }
+      setIsCreateModalOpen(false);
     } catch (err: any) {
       setFormError(err?.message || 'Erro ao salvar cadastro do funcionário.');
-      return;
+    } finally {
+      setIsSavingForm(false);
     }
+  };
 
-    setIsCreateModalOpen(false);
+  const handleSendEmployeeResetEmail = async () => {
+    if (!editingEmployee?.email) return;
+    setFormError('');
+    try {
+      await sendPasswordResetEmail(auth, editingEmployee.email);
+      showFeedback(`Link de redefinição de senha enviado para ${editingEmployee.email}.`);
+    } catch (err: any) {
+      setFormError(err?.message || 'Não foi possível enviar o e-mail de redefinição de senha.');
+    }
   };
 
   const handleOpenDeleteModal = (emp: EmployeeUser) => {
@@ -513,7 +520,6 @@ export const EmployeesView: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredEmployees.map((emp) => {
-            const isPasswordVisible = visiblePasswords[emp.id] || false;
             const isPending = emp.status === 'pending';
             const isApproved = emp.status === 'approved' || emp.status === 'active';
             const isDenied = emp.status === 'denied';
@@ -620,25 +626,14 @@ export const EmployeesView: React.FC = () => {
                     </div>
                   )}
 
-                  {emp.password && (
-                    <div className="flex items-center justify-between text-neutral-300 pt-1 border-t border-neutral-800/80">
-                      <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
-                        <KeyRound className="w-3.5 h-3.5 text-neutral-400" /> Senha:
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-white bg-neutral-950 px-2 py-0.5 rounded-md border border-neutral-800">
-                          {isPasswordVisible ? emp.password : '••••••••'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => togglePasswordVisibility(emp.id)}
-                          className="text-neutral-400 hover:text-white cursor-pointer"
-                        >
-                          {isPasswordVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between text-neutral-300 pt-1 border-t border-neutral-800/80">
+                    <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
+                      <KeyRound className="w-3.5 h-3.5 text-neutral-400" /> Autenticação:
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-400">
+                      Firebase Auth ({emp.registrationMethod === 'google' ? 'Google' : 'E-mail/Senha'})
+                    </span>
+                  </div>
 
                   {emp.decisionReason && (
                     <div className="pt-1 border-t border-neutral-800/80 text-[11px]">
@@ -824,26 +819,40 @@ export const EmployeesView: React.FC = () => {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-neutral-300">Senha de Acesso *</label>
+                {editingEmployee ? (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-neutral-300">Redefinição de Senha</label>
                     <button
                       type="button"
-                      onClick={handleGenerateRandomPassword}
-                      className="text-[11px] text-[#8BCF00] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                      onClick={handleSendEmployeeResetEmail}
+                      className="w-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[#8BCF00] font-semibold rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <RefreshCw className="w-3 h-3" /> Gerar
+                      <KeyRound className="w-3.5 h-3.5" /> Enviar link de redefinição
                     </button>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Ex: @Mariana123"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white outline-none transition-all"
-                  />
-                </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-neutral-300">Senha Inicial *</label>
+                      <button
+                        type="button"
+                        onClick={handleGenerateRandomPassword}
+                        className="text-[11px] text-[#8BCF00] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Gerar
+                      </button>
+                    </div>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      placeholder="Mínimo 6 caracteres"
+                      className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white outline-none transition-all"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -918,9 +927,14 @@ export const EmployeesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold px-6 py-2.5 rounded-xl text-xs shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer"
+                  disabled={isSavingForm}
+                  className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold px-6 py-2.5 rounded-xl text-xs shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {editingEmployee ? 'Salvar Alterações' : 'Criar Cadastro Aprovado'}
+                  {isSavingForm
+                    ? 'Salvando...'
+                    : editingEmployee
+                    ? 'Salvar Alterações'
+                    : 'Criar Cadastro Aprovado'}
                 </button>
               </div>
             </form>

@@ -22,6 +22,7 @@ import { useApp } from '../context/AppContext';
 import { Client, ClientDocument, Loan } from '../types';
 import { formatCurrency, formatDate, getLoanFinancialSummary } from '../utils/calculations';
 import { openWhatsAppChat } from '../utils/whatsapp';
+import { escapeHtml } from '../utils/securityValidator';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { DocumentScannerModal } from './DocumentScannerModal';
 
@@ -75,7 +76,10 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
   useEffect(() => {
     if (!mapContainerRef.current || !currentClient.location) return;
 
-    const { lat, lng } = currentClient.location;
+    const lat = Number(currentClient.location.lat);
+    const lng = Number(currentClient.location.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
     const map = L.map(mapContainerRef.current).setView([lat, lng], 15);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
@@ -90,7 +94,9 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
 
     L.marker([lat, lng], { icon: customIcon })
       .addTo(map)
-      .bindPopup(`<b>${currentClient.fullName}</b><br/>${currentClient.address.street}, ${currentClient.address.number}`)
+      .bindPopup(
+        `<b>${escapeHtml(currentClient.fullName)}</b><br/>${escapeHtml(currentClient.address.street)}, ${escapeHtml(currentClient.address.number)}`
+      )
       .openPopup();
 
     return () => {
@@ -224,9 +230,13 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
             <h3 className="text-base font-bold text-white font-['Outfit'] flex items-center gap-2">
               <MapPin className="w-5 h-5 text-[#8BCF00]" /> Endereço & Localização do Imóvel
             </h3>
-            {currentClient.location && (
+            {currentClient.location &&
+              Number.isFinite(Number(currentClient.location.lat)) &&
+              Number.isFinite(Number(currentClient.location.lng)) && (
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${currentClient.location.lat},${currentClient.location.lng}`}
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                  `${Number(currentClient.location.lat)},${Number(currentClient.location.lng)}`
+                )}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs text-[#8BCF00] hover:underline flex items-center gap-1 font-semibold"

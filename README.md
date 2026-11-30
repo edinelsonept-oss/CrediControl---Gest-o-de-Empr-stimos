@@ -54,7 +54,7 @@ O **CrediControl** foi desenvolvido para atender às necessidades operacionais e
 | **Planilhas** | [SheetJS (XLSX)](https://sheetjs.com/) | Exportação de dados brutos e resumos financeiros para Excel |
 | **Animações** | [Motion](https://motion.dev/) | Transições visuais fluidas e microinterações |
 | **Backend & Banco de Dados** | [Firebase Firestore](https://firebase.google.com/) | Banco de dados NoSQL em nuvem com sincronização em tempo real |
-| **Autenticação** | [Firebase Authentication](https://firebase.google.com/products/auth) | Sessões seguras e autenticação anônima/credenciais |
+| **Autenticação** | [Firebase Authentication](https://firebase.google.com/products/auth) | Sessões verificadas com Google Login e E-mail/Senha (RBAC) |
 | **Telemetria** | [Google Analytics para Firebase](https://firebase.google.com/docs/analytics) | Monitoramento e telemetria de uso da aplicação |
 
 ---
@@ -287,12 +287,12 @@ Integração nativa via API Web do WhatsApp (`https://api.whatsapp.com/send`) co
 
 ## 🔥 Integração com Firebase
 
-O aplicativo está conectado ao projeto **`credicontrol-8315e`**.
+O aplicativo está conectado ao projeto **`credicontrol-53d11`**.
 
 ### Arquivos de Configuração
 - **`firebase-applet-config.json`**: Contém as chaves públicas da aplicação (`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`, `measurementId`).
 - **`src/lib/firebase.ts`**: Inicializa as instâncias de `db` (Firestore), `auth` (Authentication) e `analytics` (Google Analytics).
-- **`firestore.rules`**: Regras de segurança em nuvem configuradas para garantir que as coleções principais (`clients`, `loans`, `settings`, `test`) estejam protegidas e acessíveis por usuários autenticados da aplicação.
+- **`firestore.rules`**: Regras de segurança em nuvem com princípio de menor privilégio (RBAC por papel aprovado e e-mail verificado, validação estrutural e trilha de auditoria imutável).
 
 ### Sincronização em Tempo Real
 No `AppContext.tsx`, os dados são sincronizados através de ouvintes em tempo real (`onSnapshot`) com fallback automático para o `localStorage` do navegador, garantindo resiliência e funcionamento ininterrupto mesmo com oscilações de rede.

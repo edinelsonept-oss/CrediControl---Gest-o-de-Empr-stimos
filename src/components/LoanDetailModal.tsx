@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Loan, Installment } from '../types';
-import { formatCurrency, formatDate, getLoanFinancialSummary } from '../utils/calculations';
+import { formatCurrency, formatDate, getLoanFinancialSummary, getTodayIso } from '../utils/calculations';
 import { generatePaymentReceiptPdf, generatePromissoryNotePdf } from '../utils/pdfExport';
 import { generateWhatsAppMessage, openWhatsAppChat } from '../utils/whatsapp';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
@@ -56,7 +56,11 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({ isOpen, onClos
 
   const handleWhatsApp = () => {
     if (!client) return;
-    const msgType = summary.isOverdue ? 'cobranca_atraso' : loan.dueDate === getLoanFinancialSummary(loan).totalOriginalAmount ? 'vencimento_hoje' : 'lembrete_1_dia';
+    const msgType = summary.isOverdue
+      ? 'cobranca_atraso'
+      : loan.dueDate === getTodayIso()
+      ? 'vencimento_hoje'
+      : 'lembrete_1_dia';
     const msg = generateWhatsAppMessage(client, loan, settings, msgType);
     openWhatsAppChat(client.whatsapp, msg);
   };

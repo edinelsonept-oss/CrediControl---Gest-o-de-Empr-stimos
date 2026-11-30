@@ -3,81 +3,298 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions for Role-Based Access Control (RBAC)
-    function isAuthenticated() {
+    // Global Safety Net: Zero-Trust default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
       return request.auth != null;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'edinelsonept@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
-      return isAuthenticated() && (
+      return isSignedIn() && (
         request.auth.token.admin == true ||
-        request.auth.token.role == 'admin' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email == 'edinelsonept@gmail.com' ||
-          request.auth.token.email == 'admin@credicontrol.com'
-        ))
+        isBootstrappedAdmin()
       );
     }
 
+    function isApprovedEmployee() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/employees/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.status in ['approved', 'active'];
+    }
 
+    function isAuthorizedStaff() {
+      return isAdmin() || isApprovedEmployee();
+    }
 
-    // Clients Collection: Authenticated read/write, deletion restricted to Admin
+    // Validation Blueprints
+    function isValidClient(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'fullName', 'cpf', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'fullName', 'cpf', 'rg', 'birthDate', 'phone', 'whatsapp',
+          'email', 'address', 'location', 'documents', 'photoUrl', 'notes', 'createdAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150 &&
+        data.cpf is string && data.cpf.size() <= 30 &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        (!('documents' in data) || (data.documents is list && data.documents.size() <= 50)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidLoan(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'clientId', 'clientName', 'principalAmount', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'clientId', 'clientName', 'clientPhone', 'clientWhatsapp',
+          'principalAmount', 'interestRatePercent', 'interestAmount', 'totalOriginalAmount',
+          'loanDate', 'dueDate', 'paymentFrequency', 'installmentsCount', 'dailyFineAmount',
+          'collectionRoute', 'collectionMode', 'installments', 'payments', 'status', 'notes', 'createdAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 150 &&
+        (data.principalAmount is int || data.principalAmount is float) && data.principalAmount >= 0 &&
+        data.status in ['em_dia', 'proximo_vencimento', 'em_atraso', 'quitado'] &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        (!('installments' in data) || (data.installments is list && data.installments.size() <= 365)) &&
+        (!('payments' in data) || (data.payments is list && data.payments.size() <= 1000)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidEmployee(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'name', 'email', 'role', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'email', 'role', 'roleTitle', 'phone', 'cpf', 'address',
+          'city', 'birthDate', 'status', 'createdAt', 'createdByName', 'avatarUrl',
+          'registrationMethod', 'decisionReason', 'decidedBy', 'decidedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 120 &&
+        data.name.matches('^[A-Za-zÀ-ÖØ-öø-ÿ]+( [A-Za-zÀ-ÖØ-öø-ÿ]+)+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'employee' &&
+        data.status in ['pending', 'approved', 'denied', 'suspended', 'active', 'inactive'] &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidEmployeeNotification(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'employeeId', 'title', 'message', 'type', 'createdAt', 'read']) &&
+        data.keys().hasOnly([
+          'id', 'employeeId', 'employeeEmail', 'title', 'message',
+          'type', 'reason', 'createdAt', 'read', 'actionLabel'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128 &&
+        data.title is string && data.title.size() <= 160 &&
+        data.message is string && data.message.size() <= 1000 &&
+        data.type in ['approval', 'rejection', 'suspension', 'info'] &&
+        data.read is bool &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidSettings(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasOnly([
+          'defaultInterestRate', 'defaultDailyFine', 'reminderDaysBefore',
+          'companyName', 'companyLogoUrl', 'companyPhone', 'companyWhatsapp',
+          'companyAddress', 'companyCnpj', 'theme', 'version', 'updatedAt', 'description'
+        ]) &&
+        (!('reminderDaysBefore' in data) || (data.reminderDaysBefore is list && data.reminderDaysBefore.size() <= 20));
+    }
+
+    function isValidAuditLog(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'action', 'entityType', 'entityId', 'userId', 'timestamp']) &&
+        data.keys().hasOnly([
+          'id', 'action', 'entityType', 'entityId', 'userId', 'userName',
+          'userEmail', 'userRole', 'timestamp', 'details', 'ipAddress'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.action is string && data.action.size() <= 80 &&
+        data.entityType is string && data.entityType.size() <= 40 &&
+        data.entityId is string && data.entityId.size() <= 128 &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.timestamp is string && data.timestamp.size() <= 64;
+    }
+
+    function isValidAiConversation(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'userId', 'title', 'module', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'userRole',
+          'title', 'module', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() <= 200 &&
+        data.module is string && data.module.size() <= 40 &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        (!('messages' in data) || (data.messages is list && data.messages.size() <= 100));
+    }
+
+    function isValidAiUsageLog(data) {
+      return data is map &&
+        !('password' in data) &&
+        data.keys().hasAll(['id', 'userId', 'module', 'model', 'totalTokens', 'success', 'createdAt', 'dateKey']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'userRole', 'module', 'model',
+          'inputTokens', 'outputTokens', 'totalTokens', 'success', 'errorMessage',
+          'createdAt', 'dateKey'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.module is string && data.module.size() <= 40 &&
+        data.model is string && data.model.size() <= 60 &&
+        data.success is bool &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.dateKey is string && data.dateKey.size() <= 20;
+    }
+
+    function isValidAiSettings(data) {
+      return data is map &&
+        !('password' in data) &&
+        !('apiKey' in data) &&
+        !('openAiApiKey' in data) &&
+        data.keys().hasAll(['id', 'enabled', 'model', 'dailyRequestLimitAdmin', 'dailyRequestLimitEmployee']) &&
+        data.keys().hasOnly([
+          'id', 'enabled', 'model', 'temperature', 'maxOutputTokens',
+          'dailyRequestLimitAdmin', 'dailyRequestLimitEmployee', 'maskPiiBeforeAI',
+          'collectionTone', 'allowEmployeeModules', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.id == 'config' &&
+        data.enabled is bool &&
+        data.model in ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'] &&
+        (!('allowEmployeeModules' in data) || (data.allowEmployeeModules is list && data.allowEmployeeModules.size() <= 10));
+    }
+
+    // Clients Collection
     match /clients/{clientId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated();
-      allow delete: if isAdmin();
+      allow get: if isValidId(clientId) && isAuthorizedStaff();
+      allow list: if isAuthorizedStaff();
+      allow create: if isValidId(clientId) && isValidClient(incoming()) && incoming().id == clientId && isAuthorizedStaff();
+      allow update: if isValidId(clientId) && isValidClient(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && isAuthorizedStaff();
+      allow delete: if isValidId(clientId) && isAdmin();
     }
 
-    // Loans Collection: Authenticated read/write, deletion restricted to Admin
+    // Loans Collection
     match /loans/{loanId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated();
-      allow delete: if isAdmin();
+      allow get: if isValidId(loanId) && isAuthorizedStaff();
+      allow list: if isAuthorizedStaff();
+      allow create: if isValidId(loanId) && isValidLoan(incoming()) && incoming().id == loanId && isAuthorizedStaff() && (isAdmin() || exists(/databases/$(database)/documents/clients/$(incoming().clientId)));
+      allow update: if isValidId(loanId) && isValidLoan(incoming()) && incoming().id == existing().id && incoming().clientId == existing().clientId && incoming().createdAt == existing().createdAt && isAuthorizedStaff();
+      allow delete: if isValidId(loanId) && isAdmin();
     }
 
-    // Employees Collection: Authenticated read; creation allowed for applicants (role=employee, status=pending) or Admin; updates and deletions strictly Admin
+    // Employees Collection (Least-privilege PII isolation & anti-escalation)
     match /employees/{employeeId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && (
+      allow get: if isValidId(employeeId) && (isAdmin() || (isSignedIn() && request.auth.uid == employeeId));
+      allow list: if isAdmin();
+      allow create: if isValidId(employeeId) && isValidEmployee(incoming()) && incoming().id == employeeId && (
         isAdmin() ||
-        (request.resource.data.role == 'employee' &&
-         request.resource.data.status == 'pending')
+        (isSignedIn() && request.auth.uid == employeeId && incoming().role == 'employee' && incoming().status == 'pending')
       );
-      allow update, delete: if isAdmin();
+      allow update: if isValidId(employeeId) && isValidEmployee(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && isAdmin();
+      allow delete: if isValidId(employeeId) && isAdmin();
     }
 
-    // Employee Notifications: Authenticated read/create; update allowed only for read flag or Admin; deletion restricted to Admin
+    // Employee Notifications
     match /employee_notifications/{notificationId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update: if isAuthenticated() && (
+      allow get: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isValidEmployeeNotification(incoming()) && incoming().id == notificationId && isAdmin();
+      allow update: if isValidId(notificationId) && isValidEmployeeNotification(incoming()) && (
         isAdmin() ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        (
+          isSignedIn() &&
+          existing().employeeId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+          incoming().read is bool
+        )
       );
-      allow delete: if isAdmin();
+      allow delete: if isValidId(notificationId) && isAdmin();
     }
 
-    // Settings Collection: Read-only for employees; updates restricted to Admin
+    // Settings Collection
     match /settings/{settingId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow get: if isValidId(settingId) && isAuthorizedStaff();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isValidSettings(incoming()) && isAdmin();
+      allow delete: if isValidId(settingId) && isAdmin();
     }
 
-    // Audit Logs: Append-only immutable log. Updates and deletions are strictly forbidden!
+    // Audit Logs: Append-only immutable log
     match /audit_logs/{auditId} {
-      allow read: if isAdmin();
-      allow create: if isAuthenticated();
+      allow get: if isValidId(auditId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(auditId) && isValidAuditLog(incoming()) && incoming().id == auditId && (
+        isAuthorizedStaff() ||
+        (isSignedIn() && incoming().userId == request.auth.uid)
+      );
       allow update, delete: if false;
     }
 
-    // Connection Health-Check
-    match /test/{testId} {
-      allow read, write: if true;
+    // CrediControl AI Conversations
+    match /ai_conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid);
+      allow create: if isValidId(conversationId) && isValidAiConversation(incoming()) && incoming().id == conversationId && isAuthorizedStaff() && incoming().userId == request.auth.uid;
+      allow update: if isValidId(conversationId) && isValidAiConversation(incoming()) && isAuthorizedStaff() && existing().userId == request.auth.uid && incoming().userId == existing().userId;
+      allow delete: if isValidId(conversationId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
     }
 
-    // Default Fallback: Zero-Trust closed default
-    match /{document=**} {
-      allow read, write: if false;
+    // CrediControl AI Usage Logs
+    match /ai_usage_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid);
+      allow create: if isValidId(logId) && isValidAiUsageLog(incoming()) && incoming().id == logId && isAuthorizedStaff() && incoming().userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // CrediControl AI Administrative Settings
+    match /ai_settings/{settingId} {
+      allow get: if isValidId(settingId) && isAuthorizedStaff();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isValidAiSettings(incoming()) && isAdmin();
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Connection Health-Check (Authenticated get only)
+    match /test/{testId} {
+      allow get: if isValidId(testId) && isSignedIn();
+      allow list, write: if false;
     }
   }
 }

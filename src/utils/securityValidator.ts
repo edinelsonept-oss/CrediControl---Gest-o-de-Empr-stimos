@@ -21,6 +21,42 @@ export function sanitizeString(val: string | undefined | null): string {
     .trim();
 }
 
+/**
+ * Escapes HTML special characters for safe DOM/popup interpolation (DOM XSS defense).
+ */
+export function escapeHtml(val: string | undefined | null): string {
+  if (val === undefined || val === null) return '';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/`/g, '&#96;');
+}
+
+/**
+ * Validates document/record IDs to block path traversal and injection characters.
+ */
+export function isValidSafeId(id: string | undefined | null): boolean {
+  if (!id || typeof id !== 'string') return false;
+  return /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+}
+
+/**
+ * Strips any legacy/unexpected credential fields from an employee object and normalizes its name.
+ */
+export function sanitizeEmployeeRecord(emp: EmployeeUser & { password?: unknown }): EmployeeUser {
+  const { password: _removedPassword, ...rest } = emp as EmployeeUser & { password?: unknown };
+  return {
+    ...rest,
+    name: normalizeFullName(rest.name) || sanitizeString(rest.name),
+    email: (rest.email || '').trim().toLowerCase(),
+    role: 'employee',
+    roleTitle: sanitizeString(rest.roleTitle) || 'Colaborador(a)',
+  };
+}
+
 const FULL_NAME_CHAR_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ\u0100-\u017F]$/;
 const DISALLOWED_FULL_NAME_CHARS_REGEX = /[^A-Za-zÀ-ÖØ-öø-ÿ\u0100-\u017F ]/g;
 const DISALLOWED_FULL_NAME_CHARS_COMPOSING_REGEX = /[^A-Za-zÀ-ÖØ-öø-ÿ\u0100-\u017F\u0300-\u036f ]/g;
@@ -231,7 +267,23 @@ export function scrubSensitiveFields(obj: any): any {
     return obj.map((item) => scrubSensitiveFields(item));
   }
 
-  const sensitiveKeys = ['password', 'senha', 'token', 'secret', 'credential', 'pin', 'apikey', 'auth', 'privatekey'];
+  const sensitiveKeys = [
+    'password',
+    'senha',
+    'token',
+    'idtoken',
+    'accesstoken',
+    'refreshtoken',
+    'authorization',
+    'bearer',
+    'cookie',
+    'secret',
+    'credential',
+    'pin',
+    'apikey',
+    'auth',
+    'privatekey',
+  ];
   const cleanObj: Record<string, any> = {};
 
   for (const [key, value] of Object.entries(obj)) {

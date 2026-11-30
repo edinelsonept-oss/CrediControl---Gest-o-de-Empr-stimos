@@ -31,13 +31,14 @@ import {
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { verifyRecaptchaAction } from '../lib/recaptcha';
+import { AUTHORIZED_ADMIN_EMAIL, isAuthorizedAdminAccount } from '../config/env';
 import { useApp } from '../context/AppContext';
 import { UserRole, EmployeeUser } from '../types';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { EmployeeStatusModal } from './EmployeeStatusModal';
 import { GoogleComplementaryModal } from './GoogleComplementaryModal';
 import { logAuditEvent } from '../utils/auditLogger';
-import { ADMIN_EMAIL } from '../config/env';
 import {
   isAllowedFullNameChar,
   normalizeFullName,
@@ -92,6 +93,7 @@ export const LoginView: React.FC = () => {
 
   // Google complementary modal
   const [googleModalData, setGoogleModalData] = useState<{
+    uid?: string;
     name: string;
     email: string;
     avatarUrl?: string;
@@ -121,27 +123,35 @@ export const LoginView: React.FC = () => {
         const userGoogleEmail = (googleUser.email || '').toLowerCase();
 
         if (selectedRole === 'admin') {
-          if (userGoogleEmail !== ADMIN_EMAIL.toLowerCase()) {
-            await auth.signOut();
+          const tokenResult = await googleUser.getIdTokenResult(true);
+          const isAdminAuthorized = isAuthorizedAdminAccount({
+            claims: tokenResult.claims,
+            email: googleUser.email,
+            emailVerified: googleUser.emailVerified,
+          });
+          if (!isAdminAuthorized) {
+            await auth.signOut().catch(() => {});
             setErrorMessage(
-              `Acesso negado: O e-mail Google "${userGoogleEmail}" não é o e-mail do Administrador (${ADMIN_EMAIL}).`
+              `Acesso negado: A conta "${userGoogleEmail || googleUser.uid}" não está autorizada para acesso administrativo.`
             );
             return;
           }
 
+          const verifiedEmail = googleUser.email || userGoogleEmail;
           const adminUser = {
             id: googleUser.uid,
-            name: googleUser.displayName || 'Edinelson (Admin)',
-            email: ADMIN_EMAIL,
+            name: googleUser.displayName || 'Administrador',
+            email: verifiedEmail,
             role: 'admin' as const,
             avatarUrl:
               googleUser.photoURL ||
               'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
           };
           loginWithCustomUser(adminUser);
-          await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', ADMIN_EMAIL, {
+          await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', verifiedEmail || googleUser.uid, {
             method: 'google_redirect',
             role: 'admin',
+            claimVerified: true,
           });
           setIsAuthenticated(true);
         } else {
@@ -149,6 +159,7 @@ export const LoginView: React.FC = () => {
           const check = isEmployeeEmailAllowed(userGoogleEmail);
           if (!check.allowed) {
             if (check.message === 'PENDING' || check.message === 'DENIED' || check.message === 'SUSPENDED') {
+              await auth.signOut().catch(() => {});
               setStatusModalEmployee(check.employee || null);
               setIsStatusModalOpen(true);
               return;
@@ -156,6 +167,7 @@ export const LoginView: React.FC = () => {
 
             // New registration with Google!
             setGoogleModalData({
+              uid: googleUser.uid,
               name: googleUser.displayName || 'Colaborador',
               email: userGoogleEmail,
               avatarUrl: googleUser.photoURL || undefined,
@@ -192,7 +204,6 @@ export const LoginView: React.FC = () => {
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim();
-    const cleanEmailLower = cleanEmail.toLowerCase();
 
     if (!cleanEmail || !password) {
       setErrorMessage('Preencha seu e-mail e senha de acesso.');
@@ -204,25 +215,30 @@ export const LoginView: React.FC = () => {
     setSuccessBanner(null);
 
     try {
-      // Administrator Login Verification
-      if (selectedRole === 'admin') {
-        if (cleanEmailLower !== ADMIN_EMAIL.toLowerCase()) {
-          setErrorMessage(`Acesso negado: O e-mail "${cleanEmail}" não possui autorização de Administrador principal.`);
-          setIsLoading(false);
-          return;
-        }
+      const recaptchaCheck = await verifyRecaptchaAction(
+        selectedRole === 'admin' ? 'ADMIN_LOGIN' : 'EMPLOYEE_LOGIN'
+      );
+      if (!recaptchaCheck.allowed) {
+        setErrorMessage(
+          recaptchaCheck.message || 'Verificação de segurança reCAPTCHA não aprovada.'
+        );
+        setIsLoading(false);
+        return;
+      }
 
+      // Administrator Login Verification (exclusively via Custom Claim admin: true)
+      if (selectedRole === 'admin') {
         let userCredential;
         try {
-          userCredential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
+          userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
         } catch (fbErr: any) {
           const fbCode = fbErr?.code || '';
           if (fbCode === 'auth/wrong-password' || fbCode === 'auth/invalid-credential') {
-            setErrorMessage('Senha incorreta para o administrador principal.');
+            setErrorMessage('E-mail ou senha incorretos.');
           } else if (fbCode === 'auth/user-not-found') {
-            setErrorMessage('Conta de administrador não encontrada no Firebase Authentication. Cadastre-a no Firebase Console ou utilize a recuperação de senha.');
+            setErrorMessage('Conta de administrador não encontrada no Firebase Authentication.');
           } else if (fbCode === 'auth/user-disabled') {
-            setErrorMessage('Esta conta de administrador foi desativada no Firebase Authentication.');
+            setErrorMessage('Esta conta foi desativada no Firebase Authentication.');
           } else if (fbCode === 'auth/too-many-requests') {
             setErrorMessage('Muitas tentativas malsucedidas de acesso. Aguarde alguns minutos ou redefina sua senha.');
           } else if (fbCode === 'auth/network-request-failed') {
@@ -235,10 +251,33 @@ export const LoginView: React.FC = () => {
         }
 
         const fbUser = userCredential.user;
+        const tokenResult = await fbUser.getIdTokenResult(true);
+        const fbEmailLower = (fbUser.email || cleanEmail).trim().toLowerCase();
+        const isAdminAuthorized = isAuthorizedAdminAccount({
+          claims: tokenResult.claims,
+          email: fbEmailLower,
+          emailVerified: fbUser.emailVerified,
+        });
+        if (!isAdminAuthorized) {
+          await auth.signOut().catch(() => {});
+          if (fbEmailLower === AUTHORIZED_ADMIN_EMAIL && !fbUser.emailVerified) {
+            setErrorMessage(
+              'O e-mail administrativo precisa estar verificado no Firebase Auth. Clique em "Entrar com o Google" abaixo para acessar imediatamente como Administrador.'
+            );
+          } else {
+            setErrorMessage(
+              'Acesso negado: esta conta não possui permissão de Administrador.'
+            );
+          }
+          setIsLoading(false);
+          return;
+        }
+
+        const verifiedEmail = fbUser.email || cleanEmail;
         const adminUser = {
           id: fbUser.uid,
-          name: fbUser.displayName || 'Edinelson (Admin)',
-          email: ADMIN_EMAIL,
+          name: fbUser.displayName || 'Administrador',
+          email: verifiedEmail,
           role: 'admin' as const,
           avatarUrl:
             fbUser.photoURL ||
@@ -246,16 +285,17 @@ export const LoginView: React.FC = () => {
         };
 
         loginWithCustomUser(adminUser);
-        await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', ADMIN_EMAIL, {
+        await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', verifiedEmail, {
           method: 'email_password',
           role: 'admin',
+          claimVerified: true,
         });
         setIsAuthenticated(true);
         return;
       }
 
-      // Employee Login Verification with Status Check (Requirement 7)
-      const authResult = authenticateEmployee(cleanEmail, password);
+      // Employee Login Verification with Firebase Auth + Status Check
+      const authResult = await authenticateEmployee(cleanEmail, password);
 
       if (!authResult.success) {
         if (authResult.message === 'PENDING') {
@@ -324,18 +364,22 @@ export const LoginView: React.FC = () => {
       return;
     }
 
-    if (cleanEmail === ADMIN_EMAIL.toLowerCase()) {
-      setErrorMessage(`O e-mail ${ADMIN_EMAIL} é reservado ao Administrador.`);
-      return;
-    }
-
-    if (cleanPassword.length < 4) {
-      setErrorMessage('A senha deve ter pelo menos 4 caracteres.');
+    if (cleanPassword.length < 6) {
+      setErrorMessage('A senha deve ter pelo menos 6 caracteres.');
       return;
     }
 
     setIsLoading(true);
     try {
+      const recaptchaCheck = await verifyRecaptchaAction('EMPLOYEE_REGISTER');
+      if (!recaptchaCheck.allowed) {
+        setErrorMessage(
+          recaptchaCheck.message || 'Verificação de segurança reCAPTCHA não aprovada.'
+        );
+        setIsLoading(false);
+        return;
+      }
+
       const res = await registerEmployeeApplication({
         name: cleanName,
         email: cleanEmail,
@@ -395,24 +439,41 @@ export const LoginView: React.FC = () => {
         throw popupErr;
       }
 
+      const recaptchaCheck = await verifyRecaptchaAction('GOOGLE_LOGIN');
+      if (!recaptchaCheck.allowed) {
+        await auth.signOut().catch(() => {});
+        setErrorMessage(
+          recaptchaCheck.message || 'Verificação de segurança reCAPTCHA não aprovada.'
+        );
+        setIsLoading(false);
+        return;
+      }
+
       const googleUser = result.user;
       const userGoogleEmail = (googleUser.email || '').toLowerCase();
 
-      // Administrator
+      // Administrator (via Custom Claim admin: true or verified authorized admin email)
       if (selectedRole === 'admin') {
-        if (userGoogleEmail && userGoogleEmail !== ADMIN_EMAIL.toLowerCase()) {
-          await auth.signOut();
+        const tokenResult = await googleUser.getIdTokenResult(true);
+        const isAdminAuthorized = isAuthorizedAdminAccount({
+          claims: tokenResult.claims,
+          email: googleUser.email,
+          emailVerified: googleUser.emailVerified,
+        });
+        if (!isAdminAuthorized) {
+          await auth.signOut().catch(() => {});
           setErrorMessage(
-            `Acesso negado: O e-mail Google "${userGoogleEmail}" não é o e-mail do Administrador (${ADMIN_EMAIL}).`
+            `Acesso negado: A conta Google "${userGoogleEmail || googleUser.uid}" não possui permissão de Administrador.`
           );
           setIsLoading(false);
           return;
         }
 
+        const verifiedEmail = googleUser.email || userGoogleEmail;
         const adminUser = {
           id: googleUser.uid,
-          name: googleUser.displayName || 'Edinelson (Admin)',
-          email: ADMIN_EMAIL,
+          name: googleUser.displayName || 'Administrador',
+          email: verifiedEmail,
           role: 'admin' as const,
           avatarUrl:
             googleUser.photoURL ||
@@ -420,9 +481,10 @@ export const LoginView: React.FC = () => {
         };
 
         loginWithCustomUser(adminUser);
-        await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', ADMIN_EMAIL, {
+        await logAuditEvent(adminUser, 'AUTH_LOGIN', 'auth', verifiedEmail || googleUser.uid, {
           method: 'google_popup',
           role: 'admin',
+          claimVerified: true,
         });
         setIsAuthenticated(true);
         return;
@@ -434,6 +496,7 @@ export const LoginView: React.FC = () => {
       // Existing employee with non-approved status
       if (!check.allowed) {
         if (check.message === 'PENDING' || check.message === 'DENIED' || check.message === 'SUSPENDED') {
+          await auth.signOut().catch(() => {});
           setStatusModalEmployee(check.employee || null);
           setIsStatusModalOpen(true);
           setIsLoading(false);
@@ -442,6 +505,7 @@ export const LoginView: React.FC = () => {
 
         // New employee registration with Google! Open complementary modal
         setGoogleModalData({
+          uid: googleUser.uid,
           name: googleUser.displayName || 'Colaborador',
           email: userGoogleEmail,
           avatarUrl: googleUser.photoURL || undefined,
@@ -498,6 +562,7 @@ export const LoginView: React.FC = () => {
 
   // 5. Submit Google Complementary Registration
   const handleGoogleComplementarySubmit = async (data: {
+    uid?: string;
     name: string;
     email: string;
     phone: string;
@@ -507,8 +572,17 @@ export const LoginView: React.FC = () => {
     birthDate: string;
     avatarUrl?: string;
   }) => {
+    const recaptchaCheck = await verifyRecaptchaAction('GOOGLE_REGISTER');
+    if (!recaptchaCheck.allowed) {
+      setErrorMessage(
+        recaptchaCheck.message || 'Verificação de segurança reCAPTCHA não aprovada.'
+      );
+      return;
+    }
+
     const res = await registerEmployeeApplication({
       ...data,
+      uid: data.uid || googleModalData?.uid,
       registrationMethod: 'google',
     });
 

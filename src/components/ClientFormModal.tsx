@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Crosshair,
+  AlertCircle,
 } from 'lucide-react';
 import L from 'leaflet';
 import { useApp } from '../context/AppContext';
@@ -52,6 +53,7 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
   const [documents, setDocuments] = useState<ClientDocument[]>([]);
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [notes, setNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -169,7 +171,7 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
           }
         },
         () => {
-          alert('Não foi possível obter a localização exata do GPS. Você pode clicar no mapa para definir.');
+          setFormError('Não foi possível obter a localização exata do GPS. Você pode clicar no mapa para definir.');
         }
       );
     }
@@ -208,8 +210,9 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!fullName || !cpf || !phone) {
-      alert('Por favor, preencha pelo menos Nome, CPF e Telefone/WhatsApp.');
+      setFormError('Por favor, preencha pelo menos Nome, CPF e Telefone/WhatsApp.');
       return;
     }
 
@@ -242,13 +245,16 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
       notes,
     };
 
-    if (clientToEdit) {
-      updateClient(clientToEdit.id, clientData);
-    } else {
-      addClient(clientData);
+    try {
+      if (clientToEdit) {
+        updateClient(clientToEdit.id, clientData);
+      } else {
+        addClient(clientData);
+      }
+      onClose();
+    } catch (err: any) {
+      setFormError(err?.message || 'Verifique os dados informados antes de salvar.');
     }
-
-    onClose();
   };
 
   if (!isOpen) return null;
@@ -279,6 +285,12 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+          {formError && (
+            <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
           {/* Section 1: Dados Pessoais */}
           <div>
             <h4 className="text-sm font-bold text-[#8BCF00] uppercase tracking-wider mb-3 flex items-center gap-2">

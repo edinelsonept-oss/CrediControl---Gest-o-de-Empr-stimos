@@ -6,8 +6,8 @@
 
 import { doc, runTransaction } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { Loan, PaymentRecord, UserProfile, AuditLog } from '../types';
-import { getTodayIso } from './calculations';
+import { Loan, Installment, PaymentRecord, UserProfile, AuditLog } from '../types';
+import { getTodayIso, getLoanFinancialSummary } from './calculations';
 import { validatePayment, scrubSensitiveFields } from './securityValidator';
 
 export interface PaymentTransactionResult {
@@ -15,6 +15,46 @@ export interface PaymentTransactionResult {
   error?: string;
   updatedLoan?: Loan;
   paymentRecord?: PaymentRecord;
+}
+
+function allocateInstallments(installments: Installment[], amountPaidAgainstSchedule: number, today: string): Installment[] {
+  let remaining = Math.max(0, amountPaidAgainstSchedule);
+  return (installments || []).map((inst) => {
+    if (remaining >= inst.amount - 0.01) {
+      remaining = Math.max(0, remaining - inst.amount);
+      return {
+        ...inst,
+        paidAmount: inst.amount,
+        paidDate: inst.paidDate || today,
+        status: 'paga' as const,
+        delayDays: 0,
+        fineAmount: 0,
+      };
+    } else if (remaining > 0) {
+      const partial = Math.round(remaining * 100) / 100;
+      remaining = 0;
+      return {
+        ...inst,
+        paidAmount: partial,
+        status: inst.status === 'paga' ? ('em_dia' as const) : inst.status,
+      };
+    }
+    return inst;
+  });
+}
+
+function computePayoffMetrics(loan: Loan, today: string) {
+  const summary = getLoanFinancialSummary(loan, today, loan.dailyFineAmount);
+  const existingPayments = loan.payments || [];
+  const totalPaidSoFar = existingPayments.reduce((s, p) => s + p.amount, 0);
+  // Ensure fines accrued on unpaid loans are included in total obligation
+  const totalDueTarget =
+    loan.status === 'quitado'
+      ? loan.totalOriginalAmount
+      : loan.totalOriginalAmount + (summary.totalFineAccrued ?? summary.fineAmount ?? 0);
+  const remainingDue = Math.max(0, Math.round((totalDueTarget - totalPaidSoFar) * 100) / 100);
+  const totalFines = summary.totalFineAccrued ?? summary.fineAmount ?? 0;
+  return { existingPayments, totalPaidSoFar, totalDueTarget, remainingDue, totalFines };
 }
 
 /**
@@ -47,9 +87,8 @@ export async function executeAtomicPayment(
           throw new Error(`Contrato de empréstimo ${loanId} não encontrado.`);
         }
 
-        const existingPayments = currentLoan.payments || [];
-        const totalPaidSoFar = existingPayments.reduce((s, p) => s + p.amount, 0);
-        const remainingDue = Math.max(0, currentLoan.totalOriginalAmount - totalPaidSoFar);
+        const { existingPayments, totalPaidSoFar, totalDueTarget, remainingDue, totalFines } =
+          computePayoffMetrics(currentLoan, today);
 
         // Security & Financial Validation
         const valResult = validatePayment(currentLoan, amount, paymentMethod, remainingDue);
@@ -71,32 +110,16 @@ export async function executeAtomicPayment(
 
         const updatedPayments = [...existingPayments, newPaymentRecord];
         const newTotalPaid = totalPaidSoFar + validAmount;
-        const isFullyPaid = newTotalPaid >= currentLoan.totalOriginalAmount - 0.05;
+        const remainingAfter = Math.max(0, Math.round((totalDueTarget - newTotalPaid) * 100) / 100);
+        const isFullyPaid = remainingAfter <= 0.05;
 
-        // Update installments statuses
-        let remainingPaidAllocation = newTotalPaid;
-        const updatedInstallments = (currentLoan.installments || []).map((inst) => {
-          if (remainingPaidAllocation >= inst.amount) {
-            remainingPaidAllocation -= inst.amount;
-            return {
-              ...inst,
-              paidAmount: inst.amount,
-              paidDate: inst.paidDate || today,
-              status: 'paga' as const,
-              delayDays: 0,
-              fineAmount: 0,
-            };
-          } else if (remainingPaidAllocation > 0) {
-            const partial = remainingPaidAllocation;
-            remainingPaidAllocation = 0;
-            return {
-              ...inst,
-              paidAmount: partial,
-              status: inst.status,
-            };
-          }
-          return inst;
-        });
+        // Fines are paid first before principal/interest installments
+        const paidTowardInstallments = Math.max(0, newTotalPaid - totalFines);
+        const updatedInstallments = allocateInstallments(
+          currentLoan.installments || [],
+          paidTowardInstallments,
+          today
+        );
 
         const updatedLoan: Loan = {
           ...currentLoan,
@@ -127,7 +150,7 @@ export async function executeAtomicPayment(
             amount: validAmount,
             paymentMethod,
             isFullyPaid,
-            remainingDue: Math.max(0, currentLoan.totalOriginalAmount - newTotalPaid),
+            remainingDue: remainingAfter,
           }),
         };
         transaction.set(auditRef, auditEntry);
@@ -144,7 +167,7 @@ export async function executeAtomicPayment(
         paymentRecord: result.paymentRecord,
       };
     } catch (txErr: any) {
-      console.warn('Firestore transaction failed, falling back to local consistency:', txErr.message);
+      console.warn('Firestore transaction failed:', txErr.message);
       return {
         success: false,
         error: txErr.message || 'Erro ao processar transação financeira.',
@@ -153,9 +176,8 @@ export async function executeAtomicPayment(
   }
 
   // Fallback for offline mode with local consistency validation
-  const existingPayments = fallbackLoan.payments || [];
-  const totalPaidSoFar = existingPayments.reduce((s, p) => s + p.amount, 0);
-  const remainingDue = Math.max(0, fallbackLoan.totalOriginalAmount - totalPaidSoFar);
+  const { existingPayments, totalPaidSoFar, totalDueTarget, remainingDue, totalFines } =
+    computePayoffMetrics(fallbackLoan, today);
 
   const valResult = validatePayment(fallbackLoan, amount, paymentMethod, remainingDue);
   if (!valResult.isValid) {
@@ -171,17 +193,20 @@ export async function executeAtomicPayment(
     amount: valResult.sanitizedData!.amount,
     date: today,
     paymentMethod: valResult.sanitizedData!.paymentMethod,
-    note,
+    note: note ? note.trim().slice(0, 200) : undefined,
     registeredBy: user.name,
   };
 
   const updatedPayments = [...existingPayments, newPaymentRecord];
   const newTotalPaid = totalPaidSoFar + newPaymentRecord.amount;
-  const isFullyPaid = newTotalPaid >= fallbackLoan.totalOriginalAmount - 0.05;
+  const remainingAfter = Math.max(0, Math.round((totalDueTarget - newTotalPaid) * 100) / 100);
+  const isFullyPaid = remainingAfter <= 0.05;
+  const paidTowardInstallments = Math.max(0, newTotalPaid - totalFines);
 
   const updatedLoan: Loan = {
     ...fallbackLoan,
     payments: updatedPayments,
+    installments: allocateInstallments(fallbackLoan.installments || [], paidTowardInstallments, today),
     status: isFullyPaid ? 'quitado' : fallbackLoan.status,
   };
 
