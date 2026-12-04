@@ -122,64 +122,6 @@
         "timestamp": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "action", "entityType", "entityId", "userId", "timestamp"]
-    },
-    "AIConversation": {
-      "title": "AIConversation",
-      "description": "Persisted CrediControl AI conversation history per authenticated user",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
-        "userId": { "type": "string", "maxLength": 128 },
-        "userEmail": { "type": "string", "maxLength": 160 },
-        "userName": { "type": "string", "maxLength": 150 },
-        "userRole": { "type": "string", "enum": ["admin", "employee"] },
-        "title": { "type": "string", "maxLength": 200 },
-        "module": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "maxLength": 64 },
-        "updatedAt": { "type": "string", "maxLength": 64 }
-      },
-      "required": ["id", "userId", "userRole", "title", "module", "createdAt", "updatedAt"]
-    },
-    "AIUsageLog": {
-      "title": "AIUsageLog",
-      "description": "Immutable usage and token consumption tracking for OpenAI Responses API requests",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
-        "userId": { "type": "string", "maxLength": 128 },
-        "userEmail": { "type": "string", "maxLength": 160 },
-        "userName": { "type": "string", "maxLength": 150 },
-        "userRole": { "type": "string", "enum": ["admin", "employee"] },
-        "module": { "type": "string", "maxLength": 40 },
-        "model": { "type": "string", "maxLength": 60 },
-        "inputTokens": { "type": "number" },
-        "outputTokens": { "type": "number" },
-        "totalTokens": { "type": "number" },
-        "success": { "type": "boolean" },
-        "errorMessage": { "type": "string", "maxLength": 400 },
-        "createdAt": { "type": "string", "maxLength": 64 },
-        "dateKey": { "type": "string", "maxLength": 20 }
-      },
-      "required": ["id", "userId", "module", "model", "totalTokens", "success", "createdAt", "dateKey"]
-    },
-    "AISettings": {
-      "title": "AISettings",
-      "description": "Administrative preferences and rate limits for CrediControl AI (no API secrets)",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128 },
-        "enabled": { "type": "boolean" },
-        "model": { "type": "string", "enum": ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"] },
-        "temperature": { "type": "number" },
-        "maxOutputTokens": { "type": "number" },
-        "dailyRequestLimitAdmin": { "type": "number" },
-        "dailyRequestLimitEmployee": { "type": "number" },
-        "maskPiiBeforeAI": { "type": "boolean" },
-        "collectionTone": { "type": "string", "enum": ["amigavel", "profissional", "firme", "negociacao"] },
-        "updatedAt": { "type": "string", "maxLength": 64 },
-        "updatedBy": { "type": "string", "maxLength": 160 }
-      },
-      "required": ["id", "enabled", "model", "dailyRequestLimitAdmin", "dailyRequestLimitEmployee"]
     }
   },
   "firestore": {
@@ -206,18 +148,6 @@
     "audit_logs": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Append-only immutable audit log collection for security and compliance"
-    },
-    "ai_conversations": {
-      "schema": { "$ref": "#/entities/AIConversation" },
-      "description": "Conversation threads with CrediControl AI scoped by userId"
-    },
-    "ai_usage_logs": {
-      "schema": { "$ref": "#/entities/AIUsageLog" },
-      "description": "Append-only usage and token consumption records for CrediControl AI"
-    },
-    "ai_settings": {
-      "schema": { "$ref": "#/entities/AISettings" },
-      "description": "Administrative configuration for CrediControl AI module"
     }
   }
 }

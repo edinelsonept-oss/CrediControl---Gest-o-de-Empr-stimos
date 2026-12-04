@@ -10,10 +10,6 @@ import {
   ArrowUpRight,
   Send,
   Plus,
-  ArrowDownRight,
-  CreditCard,
-  Building,
-  MapPin,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -22,15 +18,20 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  AreaChart,
-  Area,
   PieChart,
   Pie,
   Cell,
   CartesianGrid,
 } from 'recharts';
 import { useApp } from '../context/AppContext';
-import { formatCurrency, formatDate, getTodayIso, getDateOffsetIso, getLoanFinancialSummary, getMonthlyFinancialData } from '../utils/calculations';
+import {
+  formatCurrency,
+  formatDate,
+  getTodayIso,
+  getDateOffsetIso,
+  getLoanFinancialSummary,
+  getMonthlyFinancialData,
+} from '../utils/calculations';
 import { generateWhatsAppMessage, openWhatsAppChat } from '../utils/whatsapp';
 import { DueDateAlertBanner } from './DueDateAlertBanner';
 import { verifyLoansDueToday } from '../utils/dueDateVerifier';
@@ -44,7 +45,6 @@ export const Dashboard: React.FC = () => {
     setIsLoanModalOpen,
     setIsClientModalOpen,
     setSelectedLoanDetail,
-    setSelectedClientDetail,
     setActiveTab,
   } = useApp();
 
@@ -54,12 +54,10 @@ export const Dashboard: React.FC = () => {
   const today = getTodayIso();
   const tomorrow = getDateOffsetIso(1);
 
-  // Sistema de verificação de datas de vencimento do dia para o administrador
   const dueDateVerification = React.useMemo(() => {
     return verifyLoansDueToday(loans, clients, today, settings.defaultDailyFine);
   }, [loans, clients, today, settings.defaultDailyFine, reverifyCounter]);
 
-  // Financial summary aggregations
   let totalLoaned = 0;
   let totalToReceive = 0;
   let totalProfitForecast = 0;
@@ -106,17 +104,32 @@ export const Dashboard: React.FC = () => {
   activeClientsCount = activeClientIdsSet.size;
   overdueClientsCount = overdueClientIdsSet.size;
 
-  // Chart Data calculations: 100% dynamic from real loan & payment records
   const monthlyRevenueData = getMonthlyFinancialData(loans, 7, today);
 
   const statusPieData = [
-    { name: 'Em dia', value: loans.filter((l) => getLoanFinancialSummary(l, today, settings.defaultDailyFine).status === 'em_dia' || !getLoanFinancialSummary(l, today, settings.defaultDailyFine).isOverdue && !getLoanFinancialSummary(l, today, settings.defaultDailyFine).isPaid).length, color: '#8BCF00' },
-    { name: 'Em atraso', value: loans.filter((l) => getLoanFinancialSummary(l, today, settings.defaultDailyFine).isOverdue).length, color: '#FF3B30' },
-    { name: 'Vencendo hoje', value: loansDueToday, color: '#FFCC00' },
-    { name: 'Quitados', value: loans.filter((l) => getLoanFinancialSummary(l, today, settings.defaultDailyFine).isPaid).length, color: '#30B0C7' },
+    {
+      name: 'Em dia',
+      value: loans.filter(
+        (l) =>
+          getLoanFinancialSummary(l, today, settings.defaultDailyFine).status === 'em_dia' ||
+          (!getLoanFinancialSummary(l, today, settings.defaultDailyFine).isOverdue &&
+            !getLoanFinancialSummary(l, today, settings.defaultDailyFine).isPaid)
+      ).length,
+      color: '#7D95C4',
+    },
+    {
+      name: 'Em atraso',
+      value: loans.filter((l) => getLoanFinancialSummary(l, today, settings.defaultDailyFine).isOverdue).length,
+      color: '#C95B5B',
+    },
+    { name: 'Vencendo hoje', value: loansDueToday, color: '#D4B46A' },
+    {
+      name: 'Quitados',
+      value: loans.filter((l) => getLoanFinancialSummary(l, today, settings.defaultDailyFine).isPaid).length,
+      color: '#5A709E',
+    },
   ].filter((d) => d.value > 0);
 
-  // Overdue and urgent items table
   const urgentLoans = loans
     .map((l) => {
       const summary = getLoanFinancialSummary(l, today, settings.defaultDailyFine);
@@ -129,14 +142,18 @@ export const Dashboard: React.FC = () => {
     const client = clients.find((c) => c.id === loan.clientId);
     if (!client) return;
     const summary = getLoanFinancialSummary(loan, today, settings.defaultDailyFine);
-    const msgType = summary.isOverdue ? 'cobranca_atraso' : loan.dueDate === today ? 'vencimento_hoje' : 'lembrete_1_dia';
+    const msgType = summary.isOverdue
+      ? 'cobranca_atraso'
+      : loan.dueDate === today
+      ? 'vencimento_hoje'
+      : 'lembrete_1_dia';
     const msg = generateWhatsAppMessage(client, loan, settings, msgType);
     openWhatsAppChat(client.whatsapp, msg);
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Sistema de Verificação de Vencimentos - Alerta Visual no Dashboard para o Administrador */}
+      {/* Sistema de Verificação de Vencimentos */}
       {isAdmin && (
         <DueDateAlertBanner
           verification={dueDateVerification}
@@ -149,101 +166,111 @@ export const Dashboard: React.FC = () => {
         />
       )}
 
-      {/* Top Banner & Quick Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-neutral-900 via-[#1A1A1A] to-[#141414] p-6 rounded-3xl border border-neutral-800 shadow-xl">
+      {/* Top Banner & Single Primary Action */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl">
         <div>
-          <span className="text-xs font-bold text-[#8BCF00] uppercase tracking-wider bg-[#8BCF00]/10 px-3 py-1 rounded-full border border-[#8BCF00]/20">
+          <span className="text-xs font-bold text-[#A7B3C9] uppercase tracking-wider bg-[#17223B] px-3 py-1 rounded-full border border-[#2A3D66]">
             Painel Geral do Credor
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-2 font-['Outfit']">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#F7F2E8] mt-2.5 font-['Outfit']">
             Visão Geral dos Empréstimos
           </h2>
-          <p className="text-neutral-400 text-sm mt-1">
+          <p className="text-[#A7B3C9] text-sm mt-1">
             Acompanhe pagamentos, juros de 30% e cobrança de multas diárias em tempo real.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setIsClientModalOpen(true)}
-            className="bg-neutral-800 hover:bg-neutral-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-2xl border border-neutral-700 transition-all cursor-pointer flex items-center gap-2"
+            className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-2xl border border-[#2C3E66] transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap"
           >
-            <Users className="w-4 h-4 text-[#8BCF00]" />
-            Novo Cliente
+            <Users className="w-4 h-4 text-[#A7B3C9]" />
+            <span>Novo Cliente</span>
           </button>
           <button
+            type="button"
             onClick={() => setIsLoanModalOpen(true)}
-            className="bg-[#8BCF00] hover:bg-[#9DE000] text-black text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl transition-all shadow-lg shadow-[#8BCF00]/20 cursor-pointer flex items-center gap-2"
+            className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl transition-all shadow-lg cursor-pointer flex items-center gap-2 whitespace-nowrap"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            Novo Empréstimo
+            <span>Novo Empréstimo</span>
           </button>
         </div>
       </div>
 
-      {/* Grid of Key Financial Metric Cards */}
+      {/* Grid of Key Financial Metric Cards (Rule 5: Large Number First, Small Text Underneath) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {/* Total Emprestado */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Total Emprestado</span>
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-              <DollarSign className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {formatCurrency(totalLoaned)}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Total Emprestado</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Capital total alocado</p>
           </div>
-          <p className="text-2xl font-extrabold text-white font-['Outfit']">{formatCurrency(totalLoaned)}</p>
-          <p className="text-[11px] text-neutral-400 mt-1 flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Capital total alocado
-          </p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <DollarSign className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Total a Receber */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Total a Receber</span>
-            <div className="w-9 h-9 rounded-xl bg-[#8BCF00]/10 text-[#8BCF00] flex items-center justify-center">
-              <TrendingUp className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {formatCurrency(totalToReceive)}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Total a Receber</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Com juros + multas acumuladas</p>
           </div>
-          <p className="text-2xl font-extrabold text-[#8BCF00] font-['Outfit']">{formatCurrency(totalToReceive)}</p>
-          <p className="text-[11px] text-neutral-400 mt-1">Com juros + multas acumuladas</p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Lucro Previsto */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Lucro Previsto</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-              <ArrowUpRight className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {formatCurrency(totalProfitForecast)}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Lucro Previsto</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Juros (30% padrão) + Multas</p>
           </div>
-          <p className="text-2xl font-extrabold text-emerald-400 font-['Outfit']">{formatCurrency(totalProfitForecast)}</p>
-          <p className="text-[11px] text-neutral-400 mt-1">Juros (30% padrão) + Multas</p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <ArrowUpRight className="w-5 h-5" />
+          </div>
         </div>
 
-        {/* Clientes Inadimplentes (ALERTA EM VERMELHO) */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-[#FF3B30]/30 hover:border-[#FF3B30]/50 transition-all shadow-md bg-gradient-to-b from-[#FF3B30]/5 to-transparent">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[#FF3B30]">Inadimplentes</span>
-            <div className="w-9 h-9 rounded-xl bg-[#FF3B30]/20 text-[#FF3B30] flex items-center justify-center animate-pulse">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
+        {/* Clientes Inadimplentes */}
+        <div className="bg-[#161826] p-5 rounded-2xl border border-[#5A2B39] hover:border-[#783A4C] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#EB8F8F] font-['Outfit'] tabular-nums leading-tight">
+              {overdueClientsCount}
+            </p>
+            <p className="text-xs font-semibold text-[#EB8F8F] mt-1.5">Clientes Inadimplentes</p>
+            <p className="text-[11px] text-[#C98B8B] mt-0.5 tabular-nums">
+              Valor em atraso: {formatCurrency(totalOverdueAmount)}
+            </p>
           </div>
-          <p className="text-2xl font-extrabold text-[#FF3B30] font-['Outfit']">{overdueClientsCount} Clientes</p>
-          <p className="text-[11px] text-[#FF3B30]/90 mt-1 font-semibold">
-            Valor em atraso: {formatCurrency(totalOverdueAmount)}
-          </p>
+          <div className="w-9 h-9 rounded-xl bg-[#2C1822] border border-[#5A2B39] text-[#EB8F8F] flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Pagamentos Recebidos Hoje */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Recebido Hoje</span>
-            <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {formatCurrency(paymentsToday)}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Recebido Hoje</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Entradas de caixa do dia</p>
           </div>
-          <p className="text-2xl font-extrabold text-white font-['Outfit']">{formatCurrency(paymentsToday)}</p>
-          <p className="text-[11px] text-neutral-400 mt-1">Entradas de caixa do dia</p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Vencendo Hoje */}
@@ -253,80 +280,90 @@ export const Dashboard: React.FC = () => {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
-          className={`p-5 rounded-2xl border transition-all shadow-md ${
+          className={`p-5 rounded-2xl border transition-all shadow-md flex items-start justify-between gap-3 ${
             loansDueToday > 0
-              ? 'bg-[#1C1C1C] border-amber-500/50 hover:border-amber-400 bg-gradient-to-b from-amber-500/10 to-transparent cursor-pointer'
-              : 'bg-[#1C1C1C] border-neutral-800 hover:border-neutral-700'
+              ? 'bg-[#161B29] border-[#4E4527] hover:border-[#6E6136] cursor-pointer'
+              : 'bg-[#111A2E] border-[#253659] hover:border-[#324773]'
           }`}
         >
-          <div className="flex items-center justify-between mb-3">
-            <span className={`text-xs font-semibold ${loansDueToday > 0 ? 'text-amber-300' : 'text-neutral-400'}`}>
-              Vencendo Hoje
-            </span>
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                loansDueToday > 0 ? 'bg-amber-500/20 text-amber-400 animate-pulse' : 'bg-amber-500/10 text-amber-400'
+          <div>
+            <p
+              className={`text-2xl font-extrabold font-['Outfit'] tabular-nums leading-tight ${
+                loansDueToday > 0 ? 'text-[#E5C67A]' : 'text-[#F7F2E8]'
               }`}
             >
-              <Clock className="w-5 h-5" />
-            </div>
+              {loansDueToday}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Vencendo Hoje</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">
+              {loansDueToday > 0 ? 'Clique para ver alerta prioritário' : 'Cobranças para hoje'}
+            </p>
           </div>
-          <p className="text-2xl font-extrabold text-amber-400 font-['Outfit']">{loansDueToday} Empréstimo(s)</p>
-          <p className="text-[11px] text-neutral-400 mt-1">
-            {loansDueToday > 0 ? 'Clique para ver alerta prioritário' : 'Cobranças para a data de hoje'}
-          </p>
+          <div
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+              loansDueToday > 0
+                ? 'bg-[#262319] border-[#4E4527] text-[#E5C67A]'
+                : 'bg-[#17223B] border-[#253659] text-[#A7B3C9]'
+            }`}
+          >
+            <Clock className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Vencendo Amanhã */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Vencendo Amanhã</span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-              <Calendar className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {loansDueTomorrow}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Vencendo Amanhã</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Lembrete de envio 1 dia antes</p>
           </div>
-          <p className="text-2xl font-extrabold text-indigo-400 font-['Outfit']">{loansDueTomorrow} Empréstimo(s)</p>
-          <p className="text-[11px] text-neutral-400 mt-1">Lembrete de envio 1 dia antes</p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <Calendar className="w-5 h-5" />
+          </div>
         </div>
 
         {/* Clientes Ativos */}
-        <div className="bg-[#1C1C1C] p-5 rounded-2xl border border-neutral-800 hover:border-neutral-700 transition-all shadow-md">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-400">Clientes Ativos</span>
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
+        <div className="bg-[#111A2E] p-5 rounded-2xl border border-[#253659] hover:border-[#324773] transition-all shadow-md flex items-start justify-between gap-3">
+          <div>
+            <p className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+              {activeClientsCount} / {clients.length}
+            </p>
+            <p className="text-xs font-semibold text-[#C5CEDF] mt-1.5">Clientes Ativos</p>
+            <p className="text-[11px] text-[#7C8AA6] mt-0.5">Com contratos em aberto</p>
           </div>
-          <p className="text-2xl font-extrabold text-white font-['Outfit']">{activeClientsCount} / {clients.length}</p>
-          <p className="text-[11px] text-neutral-400 mt-1">Com contratos em aberto</p>
+          <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
       {/* Interactive Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Receita Mensal Chart */}
-        <div className="lg:col-span-2 bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl">
-          <div className="flex items-center justify-between mb-6">
+        <div className="lg:col-span-2 bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl">
+          <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
             <div>
-              <h3 className="text-lg font-bold text-white font-['Outfit']">Receita & Lucro Mensal</h3>
-              <p className="text-xs text-neutral-400">Evolução dos valores emprestados vs recebidos</p>
+              <h3 className="text-lg font-bold text-[#F7F2E8] font-['Outfit']">Receita & Lucro Mensal</h3>
+              <p className="text-xs text-[#A7B3C9]">Evolução dos valores emprestados vs recebidos</p>
             </div>
-            <div className="flex items-center gap-3 text-xs">
-              <span className="flex items-center gap-1 text-blue-400 font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Emprestado
+            <div className="flex items-center gap-4 text-xs">
+              <span className="flex items-center gap-1.5 text-[#A7B3C9] font-medium">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#4A6396]"></span> Emprestado
               </span>
-              <span className="flex items-center gap-1 text-[#8BCF00] font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#8BCF00]"></span> Recebido
+              <span className="flex items-center gap-1.5 text-[#F7F2E8] font-medium">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D8CEBC]"></span> Recebido
               </span>
             </div>
           </div>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyRevenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
-                <XAxis dataKey="name" stroke="#737373" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#1F2D4D" />
+                <XAxis dataKey="name" stroke="#7C8AA6" fontSize={12} />
                 <YAxis
-                  stroke="#737373"
+                  stroke="#7C8AA6"
                   fontSize={12}
                   tickFormatter={(val) =>
                     val === 0
@@ -341,27 +378,25 @@ export const Dashboard: React.FC = () => {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-[#171717] border border-neutral-700 p-3 rounded-xl shadow-2xl text-xs space-y-1.5 min-w-[175px]">
-                          <p className="font-bold text-white border-b border-neutral-800 pb-1 text-sm font-['Outfit']">
+                        <div className="bg-[#0E1629] border border-[#2C3E66] p-3 rounded-xl shadow-2xl text-xs space-y-1.5 min-w-[175px]">
+                          <p className="font-bold text-[#F7F2E8] border-b border-[#1F2D4D] pb-1 text-sm font-['Outfit']">
                             {data.fullName || `Mês: ${label}`}
                           </p>
-                          <div className="flex items-center justify-between gap-4 text-blue-400 font-semibold">
+                          <div className="flex items-center justify-between gap-4 text-[#A7B3C9] font-semibold">
                             <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span> Emprestado:
+                              <span className="w-2 h-2 rounded-full bg-[#4A6396] shrink-0"></span> Emprestado:
                             </span>
-                            <span className="font-mono text-white">{formatCurrency(data.emprestado)}</span>
+                            <span className="font-mono text-[#F7F2E8] tabular-nums">{formatCurrency(data.emprestado)}</span>
                           </div>
-                          <div className="flex items-center justify-between gap-4 text-[#8BCF00] font-semibold">
+                          <div className="flex items-center justify-between gap-4 text-[#D8CEBC] font-semibold">
                             <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-[#8BCF00] shrink-0"></span> Recebido:
+                              <span className="w-2 h-2 rounded-full bg-[#D8CEBC] shrink-0"></span> Recebido:
                             </span>
-                            <span className="font-mono text-white">{formatCurrency(data.recebido)}</span>
+                            <span className="font-mono text-[#F7F2E8] tabular-nums">{formatCurrency(data.recebido)}</span>
                           </div>
-                          <div className="flex items-center justify-between gap-4 text-emerald-400 font-semibold pt-1 border-t border-neutral-800/80">
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Lucro:
-                            </span>
-                            <span className="font-mono text-white">{formatCurrency(data.lucro)}</span>
+                          <div className="flex items-center justify-between gap-4 text-[#A7B3C9] font-semibold pt-1 border-t border-[#1F2D4D]">
+                            <span>Lucro:</span>
+                            <span className="font-mono text-[#F7F2E8] tabular-nums">{formatCurrency(data.lucro)}</span>
                           </div>
                         </div>
                       );
@@ -369,18 +404,18 @@ export const Dashboard: React.FC = () => {
                     return null;
                   }}
                 />
-                <Bar dataKey="emprestado" name="Emprestado" fill="#3B82F6" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="recebido" name="Recebido" fill="#8BCF00" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="emprestado" name="Emprestado" fill="#4A6396" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="recebido" name="Recebido" fill="#D8CEBC" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Status Breakdown Pie Chart */}
-        <div className="bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl flex flex-col justify-between">
+        <div className="bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl flex flex-col justify-between">
           <div>
-            <h3 className="text-lg font-bold text-white font-['Outfit']">Status da Carteira</h3>
-            <p className="text-xs text-neutral-400">Proporção dos empréstimos cadastrados</p>
+            <h3 className="text-lg font-bold text-[#F7F2E8] font-['Outfit']">Status da Carteira</h3>
+            <p className="text-xs text-[#A7B3C9]">Proporção dos empréstimos cadastrados</p>
           </div>
           <div className="h-56 w-full relative flex items-center justify-center my-2">
             <ResponsiveContainer width="100%" height="100%">
@@ -399,20 +434,29 @@ export const Dashboard: React.FC = () => {
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#171717', borderColor: '#333', borderRadius: '12px' }}
+                  contentStyle={{
+                    backgroundColor: '#0E1629',
+                    borderColor: '#2C3E66',
+                    borderRadius: '12px',
+                    color: '#F7F2E8',
+                  }}
                 />
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-              <span className="text-2xl font-extrabold text-white font-['Outfit']">{loans.length}</span>
-              <span className="text-[10px] text-neutral-400">Contratos</span>
+              <span className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-none">
+                {loans.length}
+              </span>
+              <span className="text-[11px] text-[#A7B3C9] mt-1">Contratos</span>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-neutral-800">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#1F2D4D]">
             {statusPieData.map((item) => (
-              <div key={item.name} className="flex items-center gap-2 text-xs text-neutral-300">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }}></span>
-                <span className="truncate">{item.name}: <strong>{item.value}</strong></span>
+              <div key={item.name} className="flex items-center gap-2 text-xs text-[#C5CEDF]">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }}></span>
+                <span className="truncate">
+                  {item.name}: <strong className="tabular-nums text-[#F7F2E8]">{item.value}</strong>
+                </span>
               </div>
             ))}
           </div>
@@ -420,28 +464,29 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* Immediate Overdue Collection Action Table */}
-      <div className="bg-[#1C1C1C] p-6 rounded-3xl border border border-neutral-800 shadow-xl">
+      <div className="bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-[#FF3B30]" />
-              <h3 className="text-lg font-bold text-white font-['Outfit']">Cobranças Urgentes e Vencimentos</h3>
+              <AlertTriangle className="w-5 h-5 text-[#EB8F8F]" />
+              <h3 className="text-lg font-bold text-[#F7F2E8] font-['Outfit']">Cobranças Urgentes e Vencimentos</h3>
             </div>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-[#A7B3C9]">
               Clientes com pagamentos atrasados ou vencendo hoje. Envie cobrança por WhatsApp em 1 clique.
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setActiveTab('loans')}
-            className="text-xs text-[#8BCF00] hover:underline font-semibold cursor-pointer self-start sm:self-auto"
+            className="text-xs text-[#A7B3C9] hover:text-[#F7F2E8] hover:underline font-semibold cursor-pointer self-start sm:self-auto"
           >
             Ver todos ({loans.length}) &rarr;
           </button>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-neutral-300">
-            <thead className="text-xs uppercase bg-neutral-900/80 text-neutral-400 border-b border-neutral-800">
+          <table className="w-full text-left text-sm text-[#C5CEDF]">
+            <thead className="text-xs uppercase bg-[#0E1629] text-[#A7B3C9] border-b border-[#253659]">
               <tr>
                 <th className="py-3.5 px-4 font-semibold">Cliente</th>
                 <th className="py-3.5 px-4 font-semibold">Vencimento</th>
@@ -452,60 +497,59 @@ export const Dashboard: React.FC = () => {
                 <th className="py-3.5 px-4 font-semibold text-center">Ação WhatsApp</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-800">
+            <tbody className="divide-y divide-[#1F2D4D]">
               {urgentLoans.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-neutral-400 text-xs">
-                    <CheckCircle2 className="w-8 h-8 text-[#8BCF00] mx-auto mb-2 opacity-70" />
+                  <td colSpan={7} className="py-8 text-center text-[#A7B3C9] text-xs">
+                    <CheckCircle2 className="w-8 h-8 text-[#7C8AA6] mx-auto mb-2 opacity-80" />
                     Nenhuma cobrança em atraso no momento! Todos os clientes em dia.
                   </td>
                 </tr>
               ) : (
                 urgentLoans.map(({ loan, summary }) => (
-                  <tr key={loan.id} className="hover:bg-neutral-800/40 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-white">
+                  <tr key={loan.id} className="hover:bg-[#17223B]/60 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-[#F7F2E8]">
                       <div
-                        className="cursor-pointer hover:text-[#8BCF00] transition-colors"
+                        className="cursor-pointer hover:underline transition-colors"
                         onClick={() => {
                           setSelectedLoanDetail(loan);
                           setActiveTab('loans');
                         }}
                       >
                         {loan.clientName}
-                        <span className="block text-xs font-normal text-neutral-400">{loan.clientPhone}</span>
+                        <span className="block text-xs font-normal text-[#A7B3C9]">{loan.clientPhone}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-xs font-medium">
-                      {formatDate(loan.dueDate)}
-                    </td>
-                    <td className="py-3.5 px-4">{formatCurrency(loan.totalOriginalAmount)}</td>
+                    <td className="py-3.5 px-4 text-xs font-medium tabular-nums">{formatDate(loan.dueDate)}</td>
+                    <td className="py-3.5 px-4 tabular-nums">{formatCurrency(loan.totalOriginalAmount)}</td>
                     <td className="py-3.5 px-4 text-center">
                       {summary.isOverdue ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[#FF3B30]/20 text-[#FF3B30]">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[#2C1822] text-[#EB8F8F] tabular-nums">
                           {summary.delayDays} dia(s)
                         </span>
                       ) : loan.dueDate === today ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[#262319] text-[#E5C67A]">
                           Vence Hoje
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-400">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[#17223B] text-[#A7B3C9]">
                           Vence Amanhã
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-medium text-[#FF3B30]">
+                    <td className="py-3.5 px-4 text-right font-medium text-[#EB8F8F] tabular-nums">
                       {summary.fineAmount > 0 ? formatCurrency(summary.fineAmount) : '-'}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-extrabold text-[#8BCF00]">
+                    <td className="py-3.5 px-4 text-right font-extrabold text-[#F7F2E8] tabular-nums">
                       {formatCurrency(summary.remainingBalance)}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <button
+                        type="button"
                         onClick={() => handleWhatsAppUrgent(loan)}
-                        className="bg-[#25D366] hover:bg-[#20bd5a] text-black font-bold text-xs px-3 py-1.5 rounded-xl transition-all shadow hover:shadow-lg flex items-center gap-1.5 mx-auto cursor-pointer"
+                        className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#2C3E66] font-bold text-xs px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 mx-auto cursor-pointer whitespace-nowrap"
                       >
-                        <Send className="w-3.5 h-3.5" /> Cobrar
+                        <Send className="w-3.5 h-3.5 text-[#A7B3C9]" /> Cobrar
                       </button>
                     </td>
                   </tr>

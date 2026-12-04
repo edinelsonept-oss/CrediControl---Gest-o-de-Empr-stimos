@@ -10,23 +10,16 @@ import {
   Edit2,
   Trash2,
   Eye,
-  EyeOff,
   UserX,
   Phone,
   Mail,
-  Calendar,
   Lock,
-  Sparkles,
   AlertCircle,
   X,
   RefreshCw,
   Clock,
   AlertTriangle,
   FileText,
-  MapPin,
-  Building,
-  CreditCard,
-  RotateCcw,
 } from 'lucide-react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -89,7 +82,6 @@ export const EmployeesView: React.FC = () => {
 
   useEffect(() => {
     const handlePopState = () => {
-      // Return to employee list when browser/mobile back button is pressed
       if (selectedEmployeeForDetail) {
         setSelectedEmployeeForDetail(null);
       }
@@ -190,7 +182,7 @@ export const EmployeesView: React.FC = () => {
 
     const cleanName = nameValidation.normalizedName;
     const cleanEmail = formData.email.trim().toLowerCase();
-    const cleanPassword = formData.password.trim();
+    const rawPassword = formData.password;
 
     if (!cleanEmail) {
       setFormError('Preencha o e-mail de acesso do funcionário.');
@@ -210,7 +202,7 @@ export const EmployeesView: React.FC = () => {
       return;
     }
 
-    if (!editingEmployee && cleanPassword.length < 6) {
+    if (!editingEmployee && rawPassword.length < 6) {
       setFormError('A senha de acesso inicial deve possuir pelo menos 6 caracteres.');
       return;
     }
@@ -246,7 +238,7 @@ export const EmployeesView: React.FC = () => {
             avatarUrl:
               'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
           },
-          cleanPassword
+          rawPassword
         );
         showFeedback(`Login do funcionário "${cleanName}" provisionado no Firebase Auth com status APROVADO!`);
       }
@@ -353,14 +345,14 @@ export const EmployeesView: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="max-w-3xl mx-auto p-8 bg-[#181818] border border-neutral-800 rounded-3xl text-center space-y-4 my-12">
-        <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 flex items-center justify-center mx-auto">
+      <div className="max-w-3xl mx-auto p-8 bg-[#111A2E] border border-[#253659] rounded-3xl text-center space-y-4 my-12">
+        <div className="w-14 h-14 rounded-2xl bg-[#2C1822] border border-[#5A2B39] text-[#EB8F8F] flex items-center justify-center mx-auto">
           <Lock className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-bold text-white font-['Outfit']">
+        <h2 className="text-xl font-bold text-[#F7F2E8] font-['Outfit']">
           Acesso Restrito ao Administrador
         </h2>
-        <p className="text-neutral-400 text-sm max-w-md mx-auto">
+        <p className="text-[#A7B3C9] text-sm max-w-md mx-auto">
           Apenas o usuário Administrador tem permissão para aprovar cadastros, alterar status ou gerenciar os acessos de funcionários.
         </p>
       </div>
@@ -372,10 +364,10 @@ export const EmployeesView: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-white font-['Outfit'] flex items-center gap-2.5">
-            <UserCheck className="w-7 h-7 text-[#8BCF00]" /> GERENCIAMENTO DE FUNCIONÁRIOS
+          <h2 className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2.5">
+            <UserCheck className="w-7 h-7 text-[#A7B3C9]" /> GERENCIAMENTO DE FUNCIONÁRIOS
           </h2>
-          <p className="text-neutral-400 text-sm mt-0.5">
+          <p className="text-[#A7B3C9] text-sm mt-0.5">
             Gerencie solicitações de cadastro, autorize novos colaboradores e controle os acessos da equipe.
           </p>
         </div>
@@ -383,7 +375,7 @@ export const EmployeesView: React.FC = () => {
         <button
           type="button"
           onClick={handleOpenCreateModal}
-          className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer shrink-0 active:scale-98"
+          className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] font-extrabold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#060A14]/40 transition-all cursor-pointer shrink-0 active:scale-98"
         >
           <UserPlus className="w-4 h-4" />
           <span>Cadastrar Novo Funcionário</span>
@@ -392,25 +384,25 @@ export const EmployeesView: React.FC = () => {
 
       {/* Feedback Toast Banner */}
       {feedbackMessage && (
-        <div className="bg-[#8BCF00]/15 border border-[#8BCF00]/40 text-[#8BCF00] px-4 py-3 rounded-2xl flex items-center gap-3 text-sm font-semibold animate-fadeIn">
+        <div className="bg-[#152824] border border-[#2B5347] text-[#BCE6CE] px-4 py-3 rounded-2xl flex items-center gap-3 text-sm font-semibold animate-fadeIn">
           <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span>{feedbackMessage}</span>
         </div>
       )}
 
-      {/* Tabs as specified in Requirement 3 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-neutral-800">
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-[#253659]">
         <button
           type="button"
           onClick={() => setActiveTab('all')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
             activeTab === 'all'
-              ? 'bg-[#8BCF00] text-black shadow-md'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-850'
+              ? 'bg-[#253659] text-[#F7F2E8] border-[#3B5180]'
+              : 'bg-transparent border-transparent text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B]'
           }`}
         >
           <span>Todos os funcionários</span>
-          <span className={`text-[11px] px-2 py-0.2 rounded-full font-extrabold ${activeTab === 'all' ? 'bg-black text-[#8BCF00]' : 'bg-neutral-800 text-neutral-300'}`}>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-extrabold bg-[#0D1527] text-[#C5CEDF] tabular-nums">
             {employees.length}
           </span>
         </button>
@@ -418,15 +410,15 @@ export const EmployeesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('pending')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
             activeTab === 'pending'
-              ? 'bg-amber-500 text-black shadow-md'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-850'
+              ? 'bg-[#262319] text-[#E5C67A] border-[#4E4527]'
+              : 'bg-transparent border-transparent text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B]'
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
           <span>Solicitações pendentes</span>
-          <span className={`text-[11px] px-2 py-0.2 rounded-full font-extrabold ${pendingCount > 0 ? 'bg-amber-400 text-black animate-pulse' : 'bg-neutral-800 text-neutral-400'}`}>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-extrabold bg-[#0D1527] text-[#E5C67A] tabular-nums">
             {pendingCount}
           </span>
         </button>
@@ -434,15 +426,15 @@ export const EmployeesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('approved')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
             activeTab === 'approved'
-              ? 'bg-emerald-500 text-black shadow-md'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-850'
+              ? 'bg-[#152824] text-[#BCE6CE] border-[#2B5347]'
+              : 'bg-transparent border-transparent text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B]'
           }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Funcionários aprovados</span>
-          <span className={`text-[11px] px-2 py-0.2 rounded-full font-extrabold ${activeTab === 'approved' ? 'bg-black text-emerald-400' : 'bg-neutral-800 text-neutral-300'}`}>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-extrabold bg-[#0D1527] text-[#BCE6CE] tabular-nums">
             {approvedCount}
           </span>
         </button>
@@ -450,15 +442,15 @@ export const EmployeesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('denied')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
             activeTab === 'denied'
-              ? 'bg-red-500 text-white shadow-md'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-850'
+              ? 'bg-[#2C1822] text-[#EB8F8F] border-[#5A2B39]'
+              : 'bg-transparent border-transparent text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B]'
           }`}
         >
           <XCircle className="w-3.5 h-3.5" />
           <span>Funcionários negados</span>
-          <span className={`text-[11px] px-2 py-0.2 rounded-full font-extrabold ${activeTab === 'denied' ? 'bg-white text-red-600' : 'bg-neutral-800 text-neutral-300'}`}>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-extrabold bg-[#0D1527] text-[#EB8F8F] tabular-nums">
             {deniedCount}
           </span>
         </button>
@@ -466,30 +458,30 @@ export const EmployeesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('suspended')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
             activeTab === 'suspended'
-              ? 'bg-neutral-700 text-white shadow-md'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-850'
+              ? 'bg-[#253659] text-[#F7F2E8] border-[#3B5180]'
+              : 'bg-transparent border-transparent text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B]'
           }`}
         >
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+          <AlertTriangle className="w-3.5 h-3.5 text-[#E5C67A]" />
           <span>Funcionários suspensos</span>
-          <span className={`text-[11px] px-2 py-0.2 rounded-full font-extrabold ${activeTab === 'suspended' ? 'bg-black text-white' : 'bg-neutral-800 text-neutral-300'}`}>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-extrabold bg-[#0D1527] text-[#C5CEDF] tabular-nums">
             {suspendedCount}
           </span>
         </button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-[#181818] border border-neutral-800 p-3 rounded-2xl flex flex-col sm:flex-row items-center gap-3">
+      <div className="bg-[#111A2E] border border-[#253659] p-3 rounded-2xl flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7C8AA6]" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Pesquisar por nome, e-mail ou CPF..."
-            className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-neutral-500 outline-none transition-all"
+            className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
           />
         </div>
 
@@ -497,7 +489,7 @@ export const EmployeesView: React.FC = () => {
           <button
             type="button"
             onClick={() => setSearchTerm('')}
-            className="text-xs text-neutral-400 hover:text-white px-2 cursor-pointer"
+            className="text-xs text-[#A7B3C9] hover:text-[#F7F2E8] px-2 cursor-pointer"
           >
             Limpar busca
           </button>
@@ -506,12 +498,12 @@ export const EmployeesView: React.FC = () => {
 
       {/* Employees Grid */}
       {filteredEmployees.length === 0 ? (
-        <div className="bg-[#181818] border border-neutral-800 rounded-3xl p-12 text-center space-y-3">
-          <UserX className="w-10 h-10 text-neutral-600 mx-auto" />
-          <h3 className="text-base font-bold text-white font-['Outfit']">
+        <div className="bg-[#111A2E] border border-[#253659] rounded-3xl p-12 text-center space-y-3">
+          <UserX className="w-10 h-10 text-[#7C8AA6] mx-auto" />
+          <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit']">
             Nenhum funcionário encontrado
           </h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+          <p className="text-xs text-[#A7B3C9] max-w-sm mx-auto">
             {searchTerm
               ? 'Nenhum resultado corresponde aos termos da pesquisa.'
               : 'Não há registros nesta aba no momento.'}
@@ -528,14 +520,14 @@ export const EmployeesView: React.FC = () => {
             return (
               <div
                 key={emp.id}
-                className={`bg-[#181818] border rounded-3xl p-5 space-y-4 shadow-lg transition-all ${
+                className={`bg-[#111A2E] border rounded-3xl p-5 space-y-4 shadow-lg transition-all ${
                   isPending
-                    ? 'border-amber-500/40 bg-gradient-to-b from-amber-500/5 to-transparent'
+                    ? 'border-[#4E4527]'
                     : isApproved
-                    ? 'border-neutral-800 hover:border-neutral-700'
+                    ? 'border-[#253659] hover:border-[#3B5180]'
                     : isDenied
-                    ? 'border-red-950/50 opacity-80'
-                    : 'border-neutral-800 opacity-80'
+                    ? 'border-[#5A2B39]/70 opacity-85'
+                    : 'border-[#253659] opacity-85'
                 }`}
               >
                 {/* Employee Header */}
@@ -547,22 +539,22 @@ export const EmployeesView: React.FC = () => {
                         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'
                       }
                       alt={emp.name}
-                      className="w-12 h-12 rounded-2xl object-cover border border-neutral-700 shrink-0"
+                      className="w-12 h-12 rounded-2xl object-cover border border-[#2C3E66] shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-bold text-white text-base font-['Outfit'] break-words">
+                        <h4 className="font-bold text-[#F7F2E8] text-base font-['Outfit'] break-words">
                           {emp.name}
                         </h4>
                         <span
                           className={`shrink-0 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
                             isPending
-                              ? 'bg-amber-500/15 text-amber-400 border-amber-500/40 animate-pulse'
+                              ? 'bg-[#262319] text-[#E5C67A] border-[#4E4527]'
                               : isApproved
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              ? 'bg-[#152824] text-[#BCE6CE] border-[#2B5347]'
                               : isDenied
-                              ? 'bg-red-500/15 text-red-400 border-red-500/30'
-                              : 'bg-neutral-800 text-neutral-300 border-neutral-700'
+                              ? 'bg-[#2C1822] text-[#EB8F8F] border-[#5A2B39]'
+                              : 'bg-[#17223B] text-[#C5CEDF] border-[#2C3E66]'
                           }`}
                         >
                           {isPending && 'Pendente'}
@@ -571,8 +563,8 @@ export const EmployeesView: React.FC = () => {
                           {isSuspended && 'Suspenso'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#8BCF00] font-semibold flex items-center gap-1.5 mt-0.5">
-                        <Shield className="w-3.5 h-3.5 shrink-0" />
+                      <p className="text-xs text-[#C5CEDF] font-semibold flex items-center gap-1.5 mt-0.5">
+                        <Shield className="w-3.5 h-3.5 shrink-0 text-[#A7B3C9]" />
                         <span className="truncate">{emp.roleTitle || 'Colaborador'}</span>
                       </p>
                     </div>
@@ -584,15 +576,15 @@ export const EmployeesView: React.FC = () => {
                       type="button"
                       onClick={() => handleOpenEditModal(emp)}
                       title="Editar funcionário"
-                      className="p-2 text-neutral-300 hover:text-white bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition-all cursor-pointer"
+                      className="p-2 text-[#C5CEDF] hover:text-[#F7F2E8] bg-[#17223B] hover:bg-[#1E2C4D] border border-[#253659] rounded-xl transition-all cursor-pointer"
                     >
-                      <Edit2 className="w-3.5 h-3.5 text-[#8BCF00]" />
+                      <Edit2 className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleOpenDeleteModal(emp)}
                       title="Excluir cadastro"
-                      className="p-2 text-red-400 hover:text-white bg-red-500/10 hover:bg-red-600 border border-red-500/30 rounded-xl transition-all cursor-pointer"
+                      className="p-2 text-[#EB8F8F] hover:text-[#F7F2E8] bg-[#2C1822] hover:bg-[#9E3535] border border-[#5A2B39] rounded-xl transition-all cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -600,45 +592,45 @@ export const EmployeesView: React.FC = () => {
                 </div>
 
                 {/* Cadastral Information Snippet */}
-                <div className="bg-neutral-900/90 rounded-2xl p-3.5 border border-neutral-800 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-neutral-300">
-                    <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
-                      <Mail className="w-3.5 h-3.5 text-neutral-400" /> E-mail:
+                <div className="bg-[#0D1527] rounded-2xl p-3.5 border border-[#253659] space-y-2 text-xs">
+                  <div className="flex items-center justify-between text-[#C5CEDF]">
+                    <span className="text-[#A7B3C9] flex items-center gap-1.5 font-medium">
+                      <Mail className="w-3.5 h-3.5 text-[#7C8AA6]" /> E-mail:
                     </span>
-                    <strong className="text-white font-mono truncate max-w-[200px]">{emp.email}</strong>
+                    <strong className="text-[#F7F2E8] font-mono truncate max-w-[200px]">{emp.email}</strong>
                   </div>
 
                   {emp.phone && emp.phone !== 'Não informado' && (
-                    <div className="flex items-center justify-between text-neutral-300 pt-1 border-t border-neutral-800/80">
-                      <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
-                        <Phone className="w-3.5 h-3.5 text-neutral-400" /> Telefone / WhatsApp:
+                    <div className="flex items-center justify-between text-[#C5CEDF] pt-1 border-t border-[#1E2C4D]">
+                      <span className="text-[#A7B3C9] flex items-center gap-1.5 font-medium">
+                        <Phone className="w-3.5 h-3.5 text-[#7C8AA6]" /> Telefone / WhatsApp:
                       </span>
-                      <span className="text-neutral-200">{emp.phone}</span>
+                      <span className="text-[#F7F2E8]">{emp.phone}</span>
                     </div>
                   )}
 
                   {emp.cpf && emp.cpf !== 'Não informado' && (
-                    <div className="flex items-center justify-between text-neutral-300 pt-1 border-t border-neutral-800/80">
-                      <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
-                        <FileText className="w-3.5 h-3.5 text-neutral-400" /> CPF:
+                    <div className="flex items-center justify-between text-[#C5CEDF] pt-1 border-t border-[#1E2C4D]">
+                      <span className="text-[#A7B3C9] flex items-center gap-1.5 font-medium">
+                        <FileText className="w-3.5 h-3.5 text-[#7C8AA6]" /> CPF:
                       </span>
-                      <span className="text-neutral-200 font-mono">{emp.cpf}</span>
+                      <span className="text-[#F7F2E8] font-mono">{emp.cpf}</span>
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between text-neutral-300 pt-1 border-t border-neutral-800/80">
-                    <span className="text-neutral-500 flex items-center gap-1.5 font-medium">
-                      <KeyRound className="w-3.5 h-3.5 text-neutral-400" /> Autenticação:
+                  <div className="flex items-center justify-between text-[#C5CEDF] pt-1 border-t border-[#1E2C4D]">
+                    <span className="text-[#A7B3C9] flex items-center gap-1.5 font-medium">
+                      <KeyRound className="w-3.5 h-3.5 text-[#7C8AA6]" /> Autenticação:
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-400">
+                    <span className="text-[11px] font-semibold text-[#BCE6CE]">
                       Firebase Auth ({emp.registrationMethod === 'google' ? 'Google' : 'E-mail/Senha'})
                     </span>
                   </div>
 
                   {emp.decisionReason && (
-                    <div className="pt-1 border-t border-neutral-800/80 text-[11px]">
-                      <span className="text-amber-400 block font-semibold">Motivo da Decisão:</span>
-                      <p className="text-neutral-300 italic">{emp.decisionReason}</p>
+                    <div className="pt-1 border-t border-[#1E2C4D] text-[11px]">
+                      <span className="text-[#E5C67A] block font-semibold">Motivo da Decisão:</span>
+                      <p className="text-[#C5CEDF] italic">{emp.decisionReason}</p>
                     </div>
                   )}
                 </div>
@@ -647,44 +639,41 @@ export const EmployeesView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleOpenDetail(emp)}
-                  className="w-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 text-white font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  className="w-full bg-[#17223B] hover:bg-[#1E2C4D] border border-[#253659] hover:border-[#3B5180] text-[#F7F2E8] font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Eye className="w-3.5 h-3.5 text-[#8BCF00]" />
+                  <Eye className="w-3.5 h-3.5 text-[#A7B3C9]" />
                   <span>VER CADASTRO COMPLETO</span>
                 </button>
 
-                {/* Administrative Decision Buttons (Requirement 5) */}
-                <div className="flex items-center gap-2 pt-1 border-t border-neutral-800">
-                  {/* Option A: PERMITIR ACESSO */}
+                {/* Administrative Decision Buttons */}
+                <div className="flex items-center gap-2 pt-1 border-t border-[#1E2C4D]">
                   {(isPending || isDenied || isSuspended) && (
                     <button
                       type="button"
                       onClick={() => handleApprove(emp.id)}
-                      className="flex-1 bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#8BCF00]/20 cursor-pointer"
+                      className="flex-1 bg-[#152824] hover:bg-[#1E3B34] text-[#BCE6CE] border border-[#2B5347] font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{isSuspended || isDenied ? 'Reativar Acesso' : 'Permitir Acesso'}</span>
                     </button>
                   )}
 
-                  {/* Option B: NEGAR ACESSO */}
                   {isPending && (
                     <button
                       type="button"
                       onClick={() => handleOpenDenyModal(emp)}
-                      className="flex-1 bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      className="flex-1 bg-[#2C1822] hover:bg-[#9E3535] text-[#EB8F8F] hover:text-[#F7F2E8] border border-[#5A2B39] font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       <span>Negar Acesso</span>
                     </button>
                   )}
 
-                  {/* Option C: SUSPENDER ACESSO */}
                   {isApproved && (
                     <button
                       type="button"
                       onClick={() => handleOpenSuspendModal(emp)}
-                      className="flex-1 bg-amber-500/15 hover:bg-amber-500 text-amber-400 hover:text-black border border-amber-500/30 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      className="flex-1 bg-[#262319] hover:bg-[#3A3422] text-[#E5C67A] border border-[#4E4527] font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <AlertTriangle className="w-3.5 h-3.5" />
                       <span>Suspender Acesso</span>
@@ -730,29 +719,29 @@ export const EmployeesView: React.FC = () => {
 
       {/* Modal: Create or Edit Employee */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#181818] border border-neutral-800 rounded-3xl p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="fixed inset-0 z-50 bg-[#060A14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#111A2E] border border-[#253659] rounded-3xl p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-fadeIn">
+            <div className="flex items-center justify-between border-b border-[#253659] pb-3">
               <div>
-                <h3 className="text-lg font-bold text-white font-['Outfit'] flex items-center gap-2">
-                  <UserPlus className="w-5 h-5 text-[#8BCF00]" />
+                <h3 className="text-lg font-bold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2">
+                  <UserPlus className="w-5 h-5 text-[#A7B3C9]" />
                   {editingEmployee ? 'Editar Funcionário' : 'Novo Cadastro de Funcionário'}
                 </h3>
-                <p className="text-xs text-neutral-400 mt-0.5">
+                <p className="text-xs text-[#A7B3C9] mt-0.5">
                   Cadastre as credenciais e dados pessoais do colaborador.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 cursor-pointer"
+                className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] rounded-lg hover:bg-[#17223B] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
+              <div className="p-3 bg-[#2C1822] border border-[#5A2B39] rounded-xl text-[#EB8F8F] text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -760,7 +749,7 @@ export const EmployeesView: React.FC = () => {
 
             <form onSubmit={handleFormSubmit} className="space-y-3.5">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-neutral-300">
+                <label className="text-xs font-semibold text-[#C5CEDF]">
                   Nome Completo do Funcionário *
                 </label>
                 <input
@@ -800,13 +789,13 @@ export const EmployeesView: React.FC = () => {
                     setFormData((prev) => ({ ...prev, name: normalizeFullName(prev.name) }))
                   }
                   placeholder="Ex: Mariana Silva"
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                  className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">
+                  <label className="text-xs font-semibold text-[#C5CEDF]">
                     E-mail de Acesso *
                   </label>
                   <input
@@ -815,29 +804,29 @@ export const EmployeesView: React.FC = () => {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="mariana@credicontrol.com"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
                   />
                 </div>
 
                 {editingEmployee ? (
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-neutral-300">Redefinição de Senha</label>
+                    <label className="text-xs font-semibold text-[#C5CEDF]">Redefinição de Senha</label>
                     <button
                       type="button"
                       onClick={handleSendEmployeeResetEmail}
-                      className="w-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[#8BCF00] font-semibold rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      className="w-full bg-[#17223B] hover:bg-[#1E2C4D] border border-[#253659] text-[#F7F2E8] font-semibold rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <KeyRound className="w-3.5 h-3.5" /> Enviar link de redefinição
+                      <KeyRound className="w-3.5 h-3.5 text-[#A7B3C9]" /> Enviar link de redefinição
                     </button>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-neutral-300">Senha Inicial *</label>
+                      <label className="text-xs font-semibold text-[#C5CEDF]">Senha Inicial *</label>
                       <button
                         type="button"
                         onClick={handleGenerateRandomPassword}
-                        className="text-[11px] text-[#8BCF00] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                        className="text-[11px] text-[#C5CEDF] hover:text-[#F7F2E8] hover:underline flex items-center gap-1 cursor-pointer font-medium"
                       >
                         <RefreshCw className="w-3 h-3" /> Gerar
                       </button>
@@ -849,7 +838,7 @@ export const EmployeesView: React.FC = () => {
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       placeholder="Mínimo 6 caracteres"
-                      className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white outline-none transition-all"
+                      className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
                     />
                   </div>
                 )}
@@ -857,57 +846,57 @@ export const EmployeesView: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">Telefone / WhatsApp</label>
+                  <label className="text-xs font-semibold text-[#C5CEDF]">Telefone / WhatsApp</label>
                   <input
                     type="text"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="(91) 98877-0000"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">CPF</label>
+                  <label className="text-xs font-semibold text-[#C5CEDF]">CPF</label>
                   <input
                     type="text"
                     value={formData.cpf}
                     onChange={(e) => setFormData({ ...formData, cpf: e.target.value })}
                     placeholder="000.000.000-00"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-neutral-300">Endereço Completo</label>
+                <label className="text-xs font-semibold text-[#C5CEDF]">Endereço Completo</label>
                 <input
                   type="text"
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                   placeholder="Rua, número, bairro..."
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                  className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">Cidade</label>
+                  <label className="text-xs font-semibold text-[#C5CEDF]">Cidade</label>
                   <input
                     type="text"
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     placeholder="Salinópolis"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">Cargo / Função</label>
+                  <label className="text-xs font-semibold text-[#C5CEDF]">Cargo / Função</label>
                   <select
                     value={formData.roleTitle}
                     onChange={(e) => setFormData({ ...formData, roleTitle: e.target.value })}
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] outline-none"
                   >
                     <option value="Cobrador(a) & Operador(a)">Cobrador(a) & Operador(a)</option>
                     <option value="Atendente de Cobrança">Atendente de Cobrança</option>
@@ -917,18 +906,18 @@ export const EmployeesView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-800">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-[#253659]">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-800 transition-all cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B] transition-all cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingForm}
-                  className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold px-6 py-2.5 rounded-xl text-xs shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer disabled:opacity-50"
+                  className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] font-extrabold px-6 py-2.5 rounded-xl text-xs shadow-lg shadow-[#060A14]/40 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isSavingForm
                     ? 'Salvando...'

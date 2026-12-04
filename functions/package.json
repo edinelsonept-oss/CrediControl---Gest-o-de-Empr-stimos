@@ -1,6 +1,6 @@
 {
-  "name": "credicontrol-ai-functions",
-  "description": "Firebase Cloud Functions for CrediControl AI (OpenAI Responses API + Secret Manager)",
+  "name": "credicontrol-functions",
+  "description": "Firebase Cloud Functions & Admin Scripts for CrediControl",
   "scripts": {
     "build": "tsc",
     "grant-admin": "node lib/scripts/grantAdminClaim.js",
@@ -13,8 +13,7 @@
   "main": "lib/index.js",
   "dependencies": {
     "firebase-admin": "^13.2.0",
-    "firebase-functions": "^6.3.2",
-    "openai": "^4.104.0"
+    "firebase-functions": "^6.3.2"
   },
   "devDependencies": {
     "typescript": "^5.8.2"

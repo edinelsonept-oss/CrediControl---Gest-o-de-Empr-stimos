@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   User,
-  Mail,
   Phone,
   MapPin,
   Calendar,
@@ -11,7 +10,6 @@ import {
   ShieldCheck,
   Building,
 } from 'lucide-react';
-import { EmployeeUser } from '../types';
 import {
   isAllowedFullNameChar,
   normalizeFullName,
@@ -103,19 +101,19 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#181818] border border-neutral-800 rounded-3xl p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-fadeIn font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="fixed inset-0 z-50 bg-[#060A14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#111A2E] border border-[#253659] rounded-3xl p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-fadeIn font-['Plus_Jakarta_Sans',sans-serif]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="flex items-center justify-between border-b border-[#253659] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#8BCF00]/15 text-[#8BCF00] flex items-center justify-center font-bold">
+            <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#F7F2E8] flex items-center justify-center font-bold">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white font-['Outfit']">
+              <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit']">
                 Finalizar Cadastro de Funcionário
               </h3>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[#A7B3C9]">
                 Dados vinculados à sua Conta Google
               </p>
             </div>
@@ -123,33 +121,33 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 cursor-pointer"
+            className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] rounded-lg hover:bg-[#17223B] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Google User Profile Snippet */}
-        <div className="flex items-center gap-3 bg-neutral-900/90 border border-neutral-800 p-3 rounded-2xl">
+        <div className="flex items-center gap-3 bg-[#0D1527] border border-[#253659] p-3 rounded-2xl">
           <img
             src={
               googleData.avatarUrl ||
               'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'
             }
             alt={googleData.name}
-            className="w-11 h-11 rounded-full object-cover border border-[#8BCF00]/30 shrink-0"
+            className="w-11 h-11 rounded-full object-cover border border-[#3B5180] shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-white truncate">{googleData.name}</p>
-            <p className="text-xs text-neutral-400 font-mono truncate">{googleData.email}</p>
+            <p className="text-sm font-bold text-[#F7F2E8] truncate">{googleData.name}</p>
+            <p className="text-xs text-[#A7B3C9] font-mono truncate">{googleData.email}</p>
           </div>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#8BCF00]/15 text-[#8BCF00] border border-[#8BCF00]/30 uppercase tracking-wider shrink-0">
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#17223B] text-[#9BB0D9] border border-[#2C3E66] uppercase tracking-wider shrink-0">
             Google
           </span>
         </div>
 
         {error && (
-          <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
+          <div className="p-3 bg-[#2C1822] border border-[#5A2B39] rounded-xl text-[#EB8F8F] text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -157,8 +155,8 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-[#8BCF00]" /> Nome Completo *
+            <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#A7B3C9]" /> Nome Completo *
             </label>
             <input
               type="text"
@@ -191,14 +189,14 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
               }}
               onBlur={() => setFullName((prev) => normalizeFullName(prev))}
               placeholder="Ex: Carlos Oliveira"
-              className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+              className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#8BCF00]" /> Telefone / WhatsApp *
+              <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-[#A7B3C9]" /> Telefone / WhatsApp *
               </label>
               <input
                 type="text"
@@ -206,13 +204,13 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="(91) 98888-0000"
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-[#8BCF00]" /> CPF *
+              <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-[#A7B3C9]" /> CPF *
               </label>
               <input
                 type="text"
@@ -220,68 +218,68 @@ export const GoogleComplementaryModal: React.FC<GoogleComplementaryModalProps> =
                 value={cpf}
                 onChange={(e) => setCpf(e.target.value)}
                 placeholder="000.000.000-00"
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#8BCF00]" /> Endereço Completo
+            <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#A7B3C9]" /> Endereço Completo
             </label>
             <input
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Rua, número, bairro..."
-              className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+              className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-[#8BCF00]" /> Cidade
+              <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+                <Building className="w-3.5 h-3.5 text-[#A7B3C9]" /> Cidade
               </label>
               <input
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Salinópolis"
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none transition-all"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#8BCF00]" /> Data de Nascimento
+              <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#A7B3C9]" /> Data de Nascimento
               </label>
               <input
                 type="date"
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-all"
+                className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-xs text-[#F7F2E8] outline-none transition-all"
               />
             </div>
           </div>
 
-          <p className="text-[11px] text-neutral-400 leading-relaxed pt-1">
+          <p className="text-[11px] text-[#A7B3C9] leading-relaxed pt-1">
             Seu cadastro será registrado no Cloud Firestore e enviado para aprovação do Administrador.
           </p>
 
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-800">
+          <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#253659]">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-800 transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B] transition-all cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold px-5 py-2.5 rounded-xl text-xs shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer disabled:opacity-50"
+              className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] font-extrabold px-5 py-2.5 rounded-xl text-xs shadow-lg shadow-[#060A14]/40 transition-all cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? 'Enviando...' : 'Enviar Solicitação de Cadastro'}
             </button>

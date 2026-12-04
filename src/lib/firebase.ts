@@ -11,35 +11,12 @@ import {
   Auth,
 } from 'firebase/auth';
 import { getAnalytics, isSupported } from 'firebase/analytics';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from 'firebase/app-check';
 import firebaseConfigJson from '../../firebase-applet-config.json';
-import { RECAPTCHA_ENTERPRISE_SITE_KEY } from './recaptcha';
 
 export const firebaseConfig = firebaseConfigJson;
 
 // Initialize Firebase App
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-
-// Initialize Firebase App Check with Google reCAPTCHA Enterprise (browser-only, idempotent)
-export let appCheck: AppCheck | null = null;
-if (typeof window !== 'undefined' && RECAPTCHA_ENTERPRISE_SITE_KEY) {
-  const globalWin = window as any;
-  if (!globalWin.__CC_APP_CHECK_INITIALIZED__) {
-    globalWin.__CC_APP_CHECK_INITIALIZED__ = true;
-    try {
-      appCheck = initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_ENTERPRISE_SITE_KEY),
-        isTokenAutoRefreshEnabled: true,
-      });
-    } catch (appCheckErr) {
-      console.warn(
-        'Firebase App Check initialization notice:',
-        appCheckErr instanceof Error ? appCheckErr.message : String(appCheckErr)
-      );
-      appCheck = null;
-    }
-  }
-}
 
 // Initialize Services
 let firestoreInstance: any = null;

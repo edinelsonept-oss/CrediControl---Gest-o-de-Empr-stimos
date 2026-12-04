@@ -12,7 +12,6 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertTriangle,
-  Clock,
   Eye,
   Download,
   Camera,
@@ -87,7 +86,7 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
 
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
-      html: `<div style="background-color: #8BCF00; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #000; box-shadow: 0 0 12px rgba(139,207,0,0.9);"></div>`,
+      html: `<div style="background-color: #7D95C4; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #0B1120; box-shadow: 0 4px 12px rgba(11,17,32,0.55);"></div>`,
       iconSize: [24, 24],
       iconAnchor: [12, 12],
     });
@@ -138,16 +137,16 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-semibold text-neutral-300 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-3.5 py-2 rounded-xl transition-all border border-neutral-700 cursor-pointer"
+          className="flex items-center gap-2 text-xs font-semibold text-[#C5CEDF] hover:text-[#F7F2E8] bg-[#17223B] hover:bg-[#1E2C4D] px-3.5 py-2 rounded-xl transition-all border border-[#253659] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" /> Voltar para Lista
         </button>
 
         <div className="flex items-center gap-2">
-          {/* Document Scanner Button */}
+          {/* Primary CTA of this screen */}
           <button
             onClick={() => setIsScannerOpen(true)}
-            className="flex items-center gap-1.5 bg-[#8BCF00] hover:bg-[#9DE000] text-black text-xs font-extrabold px-4 py-2 rounded-xl shadow-lg shadow-[#8BCF00]/25 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] text-xs font-extrabold px-4 py-2 rounded-xl shadow-lg shadow-[#060A14]/40 transition-all cursor-pointer"
             title="Escanear contratos ou documentos de identificação com a câmera"
           >
             <Camera className="w-4 h-4 stroke-[2.5]" /> Escanear Documento
@@ -155,14 +154,14 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
 
           <button
             onClick={onEdit}
-            className="flex items-center gap-1.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-neutral-700 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] text-xs font-semibold px-3.5 py-2 rounded-xl border border-[#253659] transition-all cursor-pointer"
           >
-            <Edit className="w-3.5 h-3.5 text-[#8BCF00]" /> Editar
+            <Edit className="w-3.5 h-3.5 text-[#A7B3C9]" /> Editar
           </button>
 
           <button
             onClick={() => setIsClientDeleteConfirmOpen(true)}
-            className="flex items-center gap-1.5 bg-[#FF3B30]/15 hover:bg-[#FF3B30] text-[#FF3B30] hover:text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#2C1822] hover:bg-[#9E3535] text-[#EB8F8F] hover:text-[#F7F2E8] border border-[#5A2B39] text-xs font-semibold px-3.5 py-2 rounded-xl transition-all cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" /> Excluir Cliente
           </button>
@@ -170,35 +169,35 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
       </div>
 
       {/* Main Client Profile Hero Card */}
-      <div className="bg-[#1C1C1C] rounded-3xl p-6 border border-neutral-800 shadow-xl flex flex-col md:flex-row gap-6 items-start">
+      <div className="bg-[#111A2E] rounded-3xl p-6 border border-[#253659] shadow-xl flex flex-col md:flex-row gap-6 items-start">
         <img
           src={currentClient.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'}
           alt={currentClient.fullName}
-          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#8BCF00]/50 shadow-md shrink-0"
+          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#3B5180] shadow-md shrink-0"
         />
 
         <div className="flex-1 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-2xl font-extrabold text-white font-['Outfit']">{currentClient.fullName}</h2>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                CPF: <span className="text-neutral-200 font-mono">{currentClient.cpf}</span> | RG: <span className="text-neutral-200">{currentClient.rg || 'Não informado'}</span>
+              <h2 className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit']">{currentClient.fullName}</h2>
+              <p className="text-xs text-[#A7B3C9] mt-0.5">
+                CPF: <span className="text-[#F7F2E8] font-mono">{currentClient.cpf}</span> | RG: <span className="text-[#F7F2E8]">{currentClient.rg || 'Não informado'}</span>
               </p>
             </div>
 
             {/* Status indicator badge */}
             <div>
               {clientOverdueCount > 0 ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FF3B30]/20 text-[#FF3B30] border border-[#FF3B30]/30 animate-pulse">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#2C1822] text-[#EB8F8F] border border-[#5A2B39]">
                   <AlertTriangle className="w-3.5 h-3.5" /> Cliente em Atraso ({clientOverdueCount})
                 </span>
               ) : clientRemainingBalance > 0 ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#8BCF00]/20 text-[#8BCF00] border border-[#8BCF00]/30">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Cliente em Dia 🟢
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#152824] text-[#BCE6CE] border border-[#2B5347]">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Cliente em Dia
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Contratos Quitados 🔵
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#17223B] text-[#9BB0D9] border border-[#2C3E66]">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Contratos Quitados
                 </span>
               )}
             </div>
@@ -208,15 +207,15 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               onClick={() => openWhatsAppChat(currentClient.whatsapp, `Olá ${currentClient.fullName.split(' ')[0]}, como vai? Falo da ${settings.companyName}.`)}
-              className="bg-[#25D366] hover:bg-[#20bd5a] text-black font-bold text-xs px-4 py-2 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
+              className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#2C3E66] font-bold text-xs px-4 py-2 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
             >
-              <MessageSquare className="w-4 h-4 fill-black" /> Falar no WhatsApp
+              <MessageSquare className="w-4 h-4 text-[#C5CEDF]" /> Falar no WhatsApp
             </button>
             <a
               href={`tel:${currentClient.phone}`}
-              className="bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-all border border-neutral-700 flex items-center gap-2"
+              className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] text-xs font-semibold px-4 py-2 rounded-xl transition-all border border-[#253659] flex items-center gap-2"
             >
-              <Phone className="w-4 h-4 text-[#8BCF00]" /> Ligar ({currentClient.phone})
+              <Phone className="w-4 h-4 text-[#A7B3C9]" /> Ligar ({currentClient.phone})
             </a>
           </div>
         </div>
@@ -225,10 +224,10 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
       {/* Grid: Details & Map */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Address & GPS Location Card */}
-        <div className="lg:col-span-2 bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl space-y-4">
+        <div className="lg:col-span-2 bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-white font-['Outfit'] flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-[#8BCF00]" /> Endereço & Localização do Imóvel
+            <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-[#A7B3C9]" /> Endereço & Localização do Imóvel
             </h3>
             {currentClient.location &&
               Number.isFinite(Number(currentClient.location.lat)) &&
@@ -239,64 +238,75 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs text-[#8BCF00] hover:underline flex items-center gap-1 font-semibold"
+                className="text-xs text-[#C5CEDF] hover:text-[#F7F2E8] hover:underline flex items-center gap-1 font-semibold"
               >
                 Abrir no Google Maps <ExternalLink className="w-3 h-3" />
               </a>
             )}
           </div>
 
-          <p className="text-sm text-neutral-300">
+          <p className="text-sm text-[#C5CEDF]">
             {currentClient.address.street}, {currentClient.address.number} - {currentClient.address.neighborhood},{' '}
             {currentClient.address.city} - {currentClient.address.state} (CEP: {currentClient.address.cep})
-            {currentClient.address.complement && <span className="block text-xs text-neutral-400">Comp: {currentClient.address.complement}</span>}
+            {currentClient.address.complement && <span className="block text-xs text-[#A7B3C9]">Comp: {currentClient.address.complement}</span>}
           </p>
 
-          <div ref={mapContainerRef} className="w-full h-64 rounded-2xl border border-neutral-800 overflow-hidden shadow-inner z-10" />
+          <div ref={mapContainerRef} className="w-full h-64 rounded-2xl border border-[#253659] overflow-hidden shadow-inner z-10" />
         </div>
 
-        {/* Client Financial Metrics */}
-        <div className="bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl flex flex-col justify-between space-y-4">
-          <h3 className="text-base font-bold text-white font-['Outfit'] flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-[#8BCF00]" /> Resumo Financeiro do Cliente
+        {/* Client Financial Metrics — Rule 5: Large number first, small text underneath */}
+        <div className="bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl flex flex-col justify-between space-y-4">
+          <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-[#A7B3C9]" /> Resumo Financeiro do Cliente
           </h3>
 
-          <div className="space-y-3 divide-y divide-neutral-800">
-            <div className="pt-2 flex justify-between items-center text-sm">
-              <span className="text-neutral-400">Total Emprestado:</span>
-              <span className="font-bold text-white">{formatCurrency(clientTotalLoaned)}</span>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[#17223B] border border-[#253659] rounded-2xl p-3.5">
+              <p className="text-lg font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+                {formatCurrency(clientTotalLoaned)}
+              </p>
+              <p className="text-[11px] font-medium text-[#A7B3C9] mt-1">Total emprestado</p>
             </div>
-            <div className="pt-2 flex justify-between items-center text-sm">
-              <span className="text-neutral-400">Total Pago Acumulado:</span>
-              <span className="font-bold text-emerald-400">{formatCurrency(clientTotalPaid)}</span>
+
+            <div className="bg-[#17223B] border border-[#253659] rounded-2xl p-3.5">
+              <p className="text-lg font-extrabold text-[#BCE6CE] font-['Outfit'] tabular-nums leading-tight">
+                {formatCurrency(clientTotalPaid)}
+              </p>
+              <p className="text-[11px] font-medium text-[#A7B3C9] mt-1">Total pago acumulado</p>
             </div>
-            <div className="pt-2 flex justify-between items-center text-sm">
-              <span className="text-neutral-400">Saldo Devedor Atual:</span>
-              <span className="font-extrabold text-[#8BCF00] text-base">{formatCurrency(clientRemainingBalance)}</span>
+
+            <div className="bg-[#17223B] border border-[#253659] rounded-2xl p-3.5">
+              <p className="text-lg font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+                {formatCurrency(clientRemainingBalance)}
+              </p>
+              <p className="text-[11px] font-medium text-[#A7B3C9] mt-1">Saldo devedor atual</p>
             </div>
-            <div className="pt-2 flex justify-between items-center text-sm">
-              <span className="text-neutral-400">Contratos Registrados:</span>
-              <span className="font-bold text-white">{clientLoans.length}</span>
+
+            <div className="bg-[#17223B] border border-[#253659] rounded-2xl p-3.5">
+              <p className="text-lg font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums leading-tight">
+                {clientLoans.length}
+              </p>
+              <p className="text-[11px] font-medium text-[#A7B3C9] mt-1">Contratos registrados</p>
             </div>
           </div>
 
           <button
             onClick={() => setIsLoanModalOpen(true)}
-            className="w-full bg-[#8BCF00] hover:bg-[#9DE000] text-black font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer"
+            className="w-full bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#2C3E66] font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[3]" /> Novo Empréstimo para {currentClient.fullName.split(' ')[0]}
+            <Plus className="w-4 h-4" /> Novo Empréstimo para {currentClient.fullName.split(' ')[0]}
           </button>
         </div>
       </div>
 
       {/* Attached Mandatory Documents */}
-      <div className="bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl space-y-4">
+      <div className="bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <h3 className="text-base font-bold text-white font-['Outfit'] flex items-center gap-2">
-              <FileText className="w-5 h-5 text-[#8BCF00]" /> Documentos Anexados do Cliente
+            <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2">
+              <FileText className="w-5 h-5 text-[#A7B3C9]" /> Documentos Anexados do Cliente
             </h3>
-            <span className="text-xs bg-neutral-800 text-neutral-300 px-2.5 py-0.5 rounded-full font-semibold border border-neutral-700">
+            <span className="text-xs bg-[#17223B] text-[#C5CEDF] px-2.5 py-0.5 rounded-full font-semibold border border-[#253659] tabular-nums">
               {currentClient.documents?.length || 0}
             </span>
           </div>
@@ -304,29 +314,29 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
           <button
             type="button"
             onClick={() => setIsScannerOpen(true)}
-            className="flex items-center gap-1.5 bg-[#8BCF00] hover:bg-[#9DE000] text-black text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-md transition-all cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#2C3E66] text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all cursor-pointer"
           >
-            <Camera className="w-3.5 h-3.5 stroke-[2.5]" /> Escanear Novo Documento
+            <Camera className="w-3.5 h-3.5" /> Escanear Novo Documento
           </button>
         </div>
 
         {(!currentClient.documents || currentClient.documents.length === 0) ? (
-          <div className="text-center py-8 border border-dashed border-neutral-800 rounded-2xl p-6 bg-neutral-900/30 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#8BCF00]/10 text-[#8BCF00] flex items-center justify-center mx-auto">
+          <div className="text-center py-8 border border-dashed border-[#253659] rounded-2xl p-6 bg-[#0D1527] space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#17223B] border border-[#253659] text-[#A7B3C9] flex items-center justify-center mx-auto">
               <Camera className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-bold text-white">Nenhum documento anexado ainda</p>
-              <p className="text-xs text-neutral-400 mt-1 max-w-md mx-auto">
+              <p className="text-sm font-bold text-[#F7F2E8]">Nenhum documento anexado ainda</p>
+              <p className="text-xs text-[#A7B3C9] mt-1 max-w-md mx-auto">
                 Use a câmera do seu dispositivo para escanear contratos assinados, RG, CNH ou comprovantes e salvar instantaneamente no perfil e no Firestore.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setIsScannerOpen(true)}
-              className="inline-flex items-center gap-2 bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold text-xs px-5 py-2.5 rounded-xl shadow-lg shadow-[#8BCF00]/25 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#2C3E66] font-bold text-xs px-5 py-2.5 rounded-xl transition-all cursor-pointer"
             >
-              <Camera className="w-4 h-4 stroke-[2.5]" /> Abrir Scanner com Câmera
+              <Camera className="w-4 h-4" /> Abrir Scanner com Câmera
             </button>
           </div>
         ) : (
@@ -334,17 +344,17 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
             {currentClient.documents.map((doc) => (
               <div
                 key={doc.id}
-                className="bg-neutral-900 border border-neutral-800 rounded-2xl p-3.5 flex flex-col justify-between hover:border-neutral-700 transition-all group"
+                className="bg-[#0D1527] border border-[#253659] rounded-2xl p-3.5 flex flex-col justify-between hover:border-[#3B5180] transition-all group"
               >
                 <div className="flex items-start gap-3 overflow-hidden">
                   <div
                     onClick={() => setPreviewDocUrl(doc.url)}
-                    className="w-11 h-11 rounded-xl bg-[#8BCF00]/10 text-[#8BCF00] flex items-center justify-center shrink-0 mt-0.5 cursor-pointer overflow-hidden border border-neutral-800 hover:border-[#8BCF00]/50 transition-colors"
+                    className="w-11 h-11 rounded-xl bg-[#17223B] text-[#C5CEDF] flex items-center justify-center shrink-0 mt-0.5 cursor-pointer overflow-hidden border border-[#253659] hover:border-[#3B5180] transition-colors"
                     title="Clique para visualizar"
                   >
                     {doc.fileType === 'pdf' || doc.url?.startsWith('data:application/pdf') ? (
-                      <div className="flex flex-col items-center justify-center text-red-400 font-bold text-[9px]">
-                        <FileText className="w-5 h-5 text-red-400" />
+                      <div className="flex flex-col items-center justify-center text-[#EB8F8F] font-bold text-[9px]">
+                        <FileText className="w-5 h-5 text-[#EB8F8F]" />
                         <span>PDF</span>
                       </div>
                     ) : doc.url ? (
@@ -358,11 +368,11 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                     )}
                   </div>
                   <div className="overflow-hidden flex-1">
-                    <p className="text-xs font-bold text-white truncate" title={doc.name}>
+                    <p className="text-xs font-bold text-[#F7F2E8] truncate" title={doc.name}>
                       {doc.name}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] text-[#8BCF00] font-bold uppercase tracking-wider">
+                      <span className="text-[10px] text-[#9BB0D9] font-bold uppercase tracking-wider">
                         {doc.type === 'contrato_assinado'
                           ? 'Contrato'
                           : doc.type === 'rg_cnh'
@@ -374,23 +384,23 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                           : doc.type.replace('_', ' ')}
                       </span>
                       {doc.uploadedAt && (
-                        <span className="text-[10px] text-neutral-400">
+                        <span className="text-[10px] text-[#A7B3C9]">
                           • {formatDate(doc.uploadedAt)}
                         </span>
                       )}
                     </div>
                     {doc.notes && (
-                      <p className="text-[11px] text-neutral-400 mt-1 line-clamp-1 italic">
+                      <p className="text-[11px] text-[#A7B3C9] mt-1 line-clamp-1 italic">
                         "{doc.notes}"
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-1.5 pt-3 mt-2 border-t border-neutral-800/80">
+                <div className="flex items-center justify-end gap-1.5 pt-3 mt-2 border-t border-[#1E2C4D]">
                   <button
                     onClick={() => setPreviewDocUrl(doc.url)}
-                    className="p-1.5 text-neutral-400 hover:text-[#8BCF00] hover:bg-neutral-800 rounded-lg cursor-pointer transition-colors"
+                    className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B] rounded-lg cursor-pointer transition-colors"
                     title="Visualizar documento em tela cheia"
                   >
                     <Eye className="w-4 h-4" />
@@ -398,14 +408,14 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                   <a
                     href={doc.url}
                     download={doc.name}
-                    className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                    className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B] rounded-lg transition-colors"
                     title="Baixar documento"
                   >
                     <Download className="w-4 h-4" />
                   </a>
                   <button
                     onClick={() => setDocToDelete(doc)}
-                    className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg cursor-pointer transition-colors"
+                    className="p-1.5 text-[#A7B3C9] hover:text-[#EB8F8F] hover:bg-[#2C1822] rounded-lg cursor-pointer transition-colors"
                     title="Excluir este documento"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -418,12 +428,12 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
       </div>
 
       {/* Loans History Table */}
-      <div className="bg-[#1C1C1C] p-6 rounded-3xl border border-neutral-800 shadow-xl space-y-4">
-        <h3 className="text-base font-bold text-white font-['Outfit']">Histórico de Empréstimos</h3>
+      <div className="bg-[#111A2E] p-6 rounded-3xl border border-[#253659] shadow-xl space-y-4">
+        <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit']">Histórico de Empréstimos</h3>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-neutral-300">
-            <thead className="text-xs uppercase bg-neutral-900 text-neutral-400 border-b border-neutral-800">
+          <table className="w-full text-left text-sm text-[#C5CEDF]">
+            <thead className="text-xs uppercase bg-[#0D1527] text-[#A7B3C9] border-b border-[#253659]">
               <tr>
                 <th className="py-3 px-4 font-semibold">Data Empréstimo</th>
                 <th className="py-3 px-4 font-semibold">Valor Emprestado</th>
@@ -435,10 +445,10 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                 <th className="py-3 px-4 font-semibold text-center">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-800">
+            <tbody className="divide-y divide-[#1E2C4D]">
               {clientLoans.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-xs text-neutral-400">
+                  <td colSpan={8} className="py-6 text-center text-xs text-[#A7B3C9]">
                     Nenhum empréstimo cadastrado para este cliente ainda.
                   </td>
                 </tr>
@@ -452,30 +462,30 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                         setSelectedLoanDetail(loan);
                         setActiveTab('loans');
                       }}
-                      className="hover:bg-neutral-800/50 cursor-pointer transition-colors"
+                      className="hover:bg-[#17223B]/70 cursor-pointer transition-colors"
                     >
                       <td className="py-3 px-4 text-xs font-medium">{formatDate(loan.loanDate)}</td>
-                      <td className="py-3 px-4 font-semibold text-white">{formatCurrency(loan.principalAmount)}</td>
-                      <td className="py-3 px-4 text-xs text-neutral-400">
+                      <td className="py-3 px-4 font-semibold text-[#F7F2E8] tabular-nums">{formatCurrency(loan.principalAmount)}</td>
+                      <td className="py-3 px-4 text-xs text-[#A7B3C9] tabular-nums">
                         {loan.interestRatePercent}% ({formatCurrency(loan.interestAmount)})
                       </td>
                       <td className="py-3 px-4 text-xs">{formatDate(loan.dueDate)}</td>
-                      <td className="py-3 px-4 text-right font-medium">{formatCurrency(summary.updatedTotalAmount)}</td>
-                      <td className="py-3 px-4 text-right font-bold text-[#8BCF00]">
+                      <td className="py-3 px-4 text-right font-medium tabular-nums">{formatCurrency(summary.updatedTotalAmount)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-[#F7F2E8] tabular-nums">
                         {formatCurrency(summary.remainingBalance)}
                       </td>
                       <td className="py-3 px-4 text-center">
                         {summary.isPaid ? (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400">
-                            Quitado 🔵
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#17223B] text-[#9BB0D9] border border-[#2C3E66]">
+                            Quitado
                           </span>
                         ) : summary.isOverdue ? (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FF3B30]/20 text-[#FF3B30]">
-                            Em Atraso 🔴 ({summary.delayDays}d)
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#2C1822] text-[#EB8F8F] border border-[#5A2B39]">
+                            Em Atraso ({summary.delayDays}d)
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#8BCF00]/20 text-[#8BCF00]">
-                            Em dia 🟢
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#152824] text-[#BCE6CE] border border-[#2B5347]">
+                            Em dia
                           </span>
                         )}
                       </td>
@@ -485,7 +495,7 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                             e.stopPropagation();
                             setLoanToDelete(loan);
                           }}
-                          className="bg-[#FF3B30]/15 hover:bg-[#FF3B30] text-[#FF3B30] hover:text-white p-1.5 rounded-lg transition-all cursor-pointer"
+                          className="bg-[#2C1822] hover:bg-[#9E3535] text-[#EB8F8F] hover:text-[#F7F2E8] p-1.5 rounded-lg transition-all cursor-pointer"
                           title="Excluir Empréstimo"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -503,16 +513,16 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
       {/* Document Image / PDF Preview Modal */}
       {previewDocUrl && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#060A14]/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setPreviewDocUrl(null)}
         >
           <div
-            className="relative w-full max-w-4xl max-h-[92vh] bg-neutral-900 border border-neutral-800 rounded-3xl overflow-hidden p-3 sm:p-5 flex flex-col shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[92vh] bg-[#111A2E] border border-[#253659] rounded-3xl overflow-hidden p-3 sm:p-5 flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-neutral-800">
-              <span className="text-xs font-bold text-neutral-300 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#8BCF00]" /> Visualização do Documento
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#253659]">
+              <span className="text-xs font-bold text-[#C5CEDF] flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#A7B3C9]" /> Visualização do Documento
               </span>
 
               <div className="flex items-center gap-2">
@@ -521,16 +531,16 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                   download="documento"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 text-xs font-semibold text-neutral-300 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-xl flex items-center gap-1.5 transition-colors border border-neutral-700"
+                  className="px-3 py-1.5 text-xs font-semibold text-[#C5CEDF] hover:text-[#F7F2E8] bg-[#17223B] hover:bg-[#1E2C4D] rounded-xl flex items-center gap-1.5 transition-colors border border-[#253659]"
                   title="Baixar arquivo"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#8BCF00]" />
+                  <Download className="w-3.5 h-3.5 text-[#A7B3C9]" />
                   <span>Baixar</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => setPreviewDocUrl(null)}
-                  className="p-1.5 text-neutral-400 hover:text-white rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] rounded-xl hover:bg-[#17223B] transition-colors cursor-pointer"
                 >
                   ✕
                 </button>
@@ -542,7 +552,7 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
                 <iframe
                   src={previewDocUrl}
                   title="Documento PDF"
-                  className="w-full h-[75vh] rounded-2xl border border-neutral-800 bg-white"
+                  className="w-full h-[75vh] rounded-2xl border border-[#253659] bg-[#F6F0E4]"
                 />
               ) : (
                 <img
@@ -555,6 +565,7 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
           </div>
         </div>
       )}
+
       {/* Confirm Delete Loan Modal */}
       <ConfirmDeleteModal
         isOpen={!!loanToDelete}
@@ -595,8 +606,8 @@ export const ClientDetailView: React.FC<ClientDetailViewProps> = ({ client, onBa
 
       {/* Success Toast Notification */}
       {toastNotification && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#8BCF00] text-black font-extrabold text-xs px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-black/10">
-          <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 bg-[#152824] text-[#F7F2E8] font-bold text-xs px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-[#2B5347]">
+          <CheckCircle2 className="w-4 h-4 text-[#BCE6CE] shrink-0" />
           <span>{toastNotification}</span>
         </div>
       )}

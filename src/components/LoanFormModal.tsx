@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Banknote, Calculator, Calendar, DollarSign, UserCheck, CheckCircle2, MapPin, Route as RouteIcon, AlertCircle } from 'lucide-react';
+import { X, Banknote, Calculator, MapPin, Route as RouteIcon, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { Client, PaymentFrequency } from '../types';
+import { PaymentFrequency } from '../types';
 import {
   calculateLoanTotals,
   formatCurrency,
@@ -48,14 +48,12 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Sync default client if list available
   useEffect(() => {
     if (clients.length > 0 && !selectedClientId) {
       setSelectedClientId(clients[0].id);
     }
   }, [clients, selectedClientId]);
 
-  // Sync settings defaults and reset on open
   useEffect(() => {
     if (isOpen) {
       const defaultFine = settings.defaultDailyFine || 20;
@@ -66,7 +64,6 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
       setDailyFineInputStr(formatCurrencyOnBlur(defaultFine));
       setPrincipalAmount(1000);
       setPrincipalInputStr(formatCurrencyOnBlur(1000));
-      // Default to Diário / Rota
       setPaymentFrequency('diaria');
       setInstallmentsCount(30);
       setDueDate(getDateOffsetIso(30));
@@ -75,7 +72,6 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
     }
   }, [settings, isOpen]);
 
-  // Handle principal amount change as user types
   const handlePrincipalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value;
     const { display, numeric } = parseAndFormatCurrencyInput(rawVal);
@@ -113,7 +109,6 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
     }
   };
 
-  // Handle frequency changes
   const handleFrequencyChange = (freq: PaymentFrequency) => {
     setPaymentFrequency(freq);
     if (freq === 'diaria') {
@@ -201,428 +196,428 @@ export const LoanFormModal: React.FC<LoanFormModalProps> = ({ isOpen, onClose })
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#1C1C1C] border border-neutral-800 w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
-        {/* Modal Header */}
-        <div className="p-5 bg-neutral-900 border-b border-neutral-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#8BCF00] text-black flex items-center justify-center font-bold">
-              <Banknote className="w-6 h-6" />
+      <div className="fixed inset-0 z-50 bg-[#060A14]/85 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="bg-[#111A2E] border border-[#253659] w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+          {/* Modal Header */}
+          <div className="p-5 bg-[#0D1527] border-b border-[#253659] flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#17223B] border border-[#253659] text-[#F7F2E8] flex items-center justify-center font-bold">
+                <Banknote className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#F7F2E8] font-['Outfit']">Cadastrar Novo Empréstimo</h3>
+                <p className="text-xs text-[#A7B3C9]">Cálculo automático de juros (30%) e multa diária</p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-white font-['Outfit']">Cadastrar Novo Empréstimo</h3>
-              <p className="text-xs text-neutral-400">Cálculo automático de juros (30%) e multa diária</p>
-            </div>
+            <button
+              onClick={onClose}
+              className="p-2 text-[#A7B3C9] hover:text-[#F7F2E8] rounded-xl hover:bg-[#17223B] transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-neutral-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-          {formError && (
-            <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
-          {/* Client Selection */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-neutral-300">Selecione o Cliente *</label>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  setIsClientModalOpen(true);
-                }}
-                className="text-xs text-[#8BCF00] hover:underline font-semibold cursor-pointer"
-              >
-                + Cadastrar Novo Cliente
-              </button>
-            </div>
-            {clients.length === 0 ? (
-              <p className="text-xs text-[#FF3B30]">Nenhum cliente cadastrado ainda. Cadastre um cliente primeiro.</p>
-            ) : (
-              <select
-                value={selectedClientId}
-                onChange={(e) => setSelectedClientId(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
-              >
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.fullName} - CPF: {c.cpf} ({c.phone})
-                  </option>
-                ))}
-              </select>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+            {formError && (
+              <div className="p-3 bg-[#2C1822] border border-[#5A2B39] rounded-xl text-[#EB8F8F] text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
             )}
-          </div>
 
-          {/* Quick Preset Value Buttons */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-400 mb-2">
-              Valores Rápidos Pré-configurados (Exemplos de Juros 30%):
-            </label>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-              {LOAN_PRESETS.map((preset) => (
+            {/* Client Selection */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-[#C5CEDF]">Selecione o Cliente *</label>
                 <button
-                  key={preset.principal}
                   type="button"
                   onClick={() => {
-                    setPrincipalAmount(preset.principal);
-                    setPrincipalInputStr(formatCurrencyOnBlur(preset.principal));
+                    onClose();
+                    setIsClientModalOpen(true);
                   }}
-                  className={`p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                    principalAmount === preset.principal
-                      ? 'bg-[#8BCF00] text-black border-[#8BCF00] shadow-sm'
-                      : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-700'
-                  }`}
+                  className="text-xs text-[#C5CEDF] hover:text-[#F7F2E8] hover:underline font-semibold cursor-pointer"
                 >
-                  R${preset.principal}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Principal & Interest inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-neutral-300 mb-1">Valor Emprestado (R$) *</label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm font-bold">R$</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  placeholder="0,00"
-                  value={principalInputStr}
-                  onChange={handlePrincipalChange}
-                  onBlur={handlePrincipalBlur}
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl pl-10 pr-4 py-2.5 text-base font-extrabold text-white outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-300 mb-1">Taxa de Juros (%) *</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  placeholder="0"
-                  value={interestRateInputStr}
-                  onChange={handleInterestRateChange}
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-base font-extrabold text-[#8BCF00] outline-none"
-                />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm font-bold">%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Automatic Calculation Highlight Card */}
-          <div className="bg-gradient-to-r from-neutral-900 via-[#192403] to-neutral-900 p-4 rounded-2xl border border-[#8BCF00]/30 shadow-inner flex items-center justify-between">
-            <div className="space-y-0.5">
-              <span className="text-[11px] font-bold text-[#8BCF00] uppercase tracking-wider flex items-center gap-1">
-                <Calculator className="w-3.5 h-3.5" /> Resultado do Cálculo Automático:
-              </span>
-              <p className="text-sm text-neutral-300">
-                Valor Inicial: <strong>{formatCurrency(totals.principal)}</strong> + Juros ({totals.interestRatePercent}%):{' '}
-                <strong className="text-emerald-400">{formatCurrency(totals.interestAmount)}</strong>
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-[10px] text-neutral-400 uppercase block">Valor Final a Pagar</span>
-              <span className="text-xl font-extrabold text-[#8BCF00] font-['Outfit']">
-                {formatCurrency(totals.totalOriginalAmount)}
-              </span>
-            </div>
-          </div>
-
-          {/* Payment Frequency / Schedule & Route Controls */}
-          <div className="space-y-4 bg-neutral-900/70 p-4 rounded-2xl border border-neutral-800">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold text-neutral-200">
-                  Modalidade / Cronograma de Pagamento *
-                </label>
-                <span className="text-[11px] font-semibold text-[#8BCF00]">
-                  {paymentFrequency === 'diaria'
-                    ? 'Cobrança diária (Seg-Sáb/Rotas)'
-                    : paymentFrequency === 'pagamento_unico_30'
-                    ? 'Vencimento integral'
-                    : 'Parcelamento mensal'}
-                </span>
-              </div>
-
-              {/* Distinct Schedule / Type Button Selector */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleFrequencyChange('diaria')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    paymentFrequency === 'diaria'
-                      ? 'bg-[#8BCF00]/15 border-[#8BCF00] text-white shadow-sm ring-1 ring-[#8BCF00]'
-                      : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-xs font-extrabold uppercase tracking-wide">Diário</span>
-                    <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'diaria' ? 'bg-[#8BCF00]' : 'bg-neutral-600'}`} />
-                  </div>
-                  <span className="text-[11px] font-medium text-neutral-300">Cobrança Diária & Rota</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleFrequencyChange('pagamento_unico_30')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    paymentFrequency === 'pagamento_unico_30'
-                      ? 'bg-[#8BCF00]/15 border-[#8BCF00] text-white shadow-sm ring-1 ring-[#8BCF00]'
-                      : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-xs font-extrabold uppercase tracking-wide">Pagamento Único</span>
-                    <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'pagamento_unico_30' ? 'bg-[#8BCF00]' : 'bg-neutral-600'}`} />
-                  </div>
-                  <span className="text-[11px] font-medium text-neutral-300">Até 30 dias corrida</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleFrequencyChange('parcelado')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    paymentFrequency === 'parcelado'
-                      ? 'bg-[#8BCF00]/15 border-[#8BCF00] text-white shadow-sm ring-1 ring-[#8BCF00]'
-                      : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-xs font-extrabold uppercase tracking-wide">Parcelado</span>
-                    <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'parcelado' ? 'bg-[#8BCF00]' : 'bg-neutral-600'}`} />
-                  </div>
-                  <span className="text-[11px] font-medium text-neutral-300">Mensal Personalizado</span>
+                  + Cadastrar Novo Cliente
                 </button>
               </div>
-
-              {/* Accessible Form Select for Standard Tests & Automation */}
-              <div className="mt-2.5">
-                <label className="block text-[11px] text-neutral-400 mb-1">
-                  Seletor de Frequência de Pagamento / Tipo:
-                </label>
-                <select
-                  value={paymentFrequency}
-                  onChange={(e) => handleFrequencyChange(e.target.value as PaymentFrequency)}
-                  aria-label="Tipo e cronograma de pagamento"
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2 text-xs text-white outline-none"
-                >
-                  <option value="diaria">Diário (Cobrança Diária em Rota)</option>
-                  <option value="pagamento_unico_30">Pagamento Único (até 30 dias)</option>
-                  <option value="parcelado">Parcelado (Mensal Personalizado)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Route Selection and Mode (Visible & Active for Diário or Route-based workflow) */}
-            <div className="pt-2 border-t border-neutral-800/80">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-300 mb-1 flex items-center gap-1.5">
-                    <RouteIcon className="w-3.5 h-3.5 text-[#8BCF00]" /> Rota de Cobrança / Setor
-                  </label>
-                  <select
-                    value={collectionRoute}
-                    onChange={(e) => setCollectionRoute(e.target.value)}
-                    aria-label="Rota de cobrança"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
-                  >
-                    {AVAILABLE_ROUTES.map((route) => (
-                      <option key={route} value={route}>
-                        {route}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                    {paymentFrequency === 'diaria'
-                      ? 'Rota atribuída aos cobradores para visita presencial diária'
-                      : 'Setor geográfico de atendimento'}
-                  </span>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-300 mb-1 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#8BCF00]" /> Modalidade de Recolhimento
-                  </label>
-                  <select
-                    value={collectionMode}
-                    onChange={(e) => setCollectionMode(e.target.value as any)}
-                    aria-label="Modalidade de recolhimento"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
-                  >
-                    <option value="cobranca_externa_rota">Cobrança Externa em Rota (Presencial)</option>
-                    <option value="cobranca_balcao_pix">Balcão / PIX Remoto Direto</option>
-                  </select>
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                    Define o fluxo operacional da cobrança
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Installments & Dates tied to mode */}
-            <div className="pt-2 border-t border-neutral-800/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {paymentFrequency === 'diaria' ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-neutral-300">
-                      Número de Dias / Parcelas Diárias *
-                    </label>
-                    <span className="text-[11px] font-bold text-[#8BCF00] font-mono">
-                      {formatCurrency(totals.totalOriginalAmount / (installmentsCount || 1))}/dia
-                    </span>
-                  </div>
-                  <input
-                    type="number"
-                    min="1"
-                    max="180"
-                    value={installmentsCount}
-                    onChange={(e) => handleInstallmentsCountChange(parseInt(e.target.value) || 1)}
-                    aria-label="Quantidade de parcelas diárias"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none"
-                  />
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                    Ex: 20 dias, 26 dias úteis ou 30 dias corridos
-                  </span>
-                </div>
-              ) : paymentFrequency === 'parcelado' ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-neutral-300">
-                      Quantidade de Parcelas Mensais *
-                    </label>
-                    <span className="text-[11px] font-bold text-[#8BCF00] font-mono">
-                      {formatCurrency(totals.totalOriginalAmount / (installmentsCount || 1))}/mês
-                    </span>
-                  </div>
-                  <input
-                    type="number"
-                    min="2"
-                    max="24"
-                    value={installmentsCount}
-                    onChange={(e) => handleInstallmentsCountChange(parseInt(e.target.value) || 2)}
-                    aria-label="Quantidade de parcelas mensais"
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none"
-                  />
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                    Divisão em parcelas com vencimento a cada 30 dias
-                  </span>
-                </div>
+              {clients.length === 0 ? (
+                <p className="text-xs text-[#EB8F8F]">Nenhum cliente cadastrado ainda. Cadastre um cliente primeiro.</p>
               ) : (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-300 mb-1">
-                    Parcelas da Modalidade
-                  </label>
-                  <input
-                    type="text"
-                    disabled
-                    value="1 Parcela Única (Pagamento Integral)"
-                    className="w-full bg-neutral-900/50 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-sm text-neutral-400 outline-none cursor-not-allowed"
-                  />
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                    Amortização em um único pagamento no vencimento
-                  </span>
-                </div>
+                <select
+                  value={selectedClientId}
+                  onChange={(e) => setSelectedClientId(e.target.value)}
+                  className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm text-[#F7F2E8] outline-none"
+                >
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.fullName} - CPF: {c.cpf} ({c.phone})
+                    </option>
+                  ))}
+                </select>
               )}
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Data do Empréstimo</label>
-                <input
-                  type="date"
-                  value={loanDate}
-                  onChange={(e) => setLoanDate(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
-                />
+            {/* Quick Preset Value Buttons */}
+            <div>
+              <label className="block text-xs font-semibold text-[#A7B3C9] mb-2">
+                Valores Rápidos Pré-configurados (Exemplos de Juros 30%):
+              </label>
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                {LOAN_PRESETS.map((preset) => (
+                  <button
+                    key={preset.principal}
+                    type="button"
+                    onClick={() => {
+                      setPrincipalAmount(preset.principal);
+                      setPrincipalInputStr(formatCurrencyOnBlur(preset.principal));
+                    }}
+                    className={`p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer tabular-nums ${
+                      principalAmount === preset.principal
+                        ? 'bg-[#253659] text-[#F7F2E8] border-[#5B76AD] shadow-sm'
+                        : 'bg-[#0D1527] text-[#A7B3C9] border-[#253659] hover:border-[#3B5180] hover:text-[#F7F2E8]'
+                    }`}
+                  >
+                    R${preset.principal}
+                  </button>
+                ))}
               </div>
+            </div>
 
+            {/* Principal & Interest inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Data de Vencimento Final *</label>
-                <input
-                  type="date"
-                  required
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
-                />
-                <span className="text-[10px] text-neutral-400 mt-0.5 block">
-                  {paymentFrequency === 'diaria'
-                    ? `Vencimento da última parcela (${installmentsCount}º dia)`
-                    : 'Data limite para liquidação'}
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Multa Diária por Atraso (R$/dia)</label>
+                <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Valor Emprestado (R$) *</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm font-bold">R$</span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A7B3C9] text-sm font-bold">R$</span>
                   <input
                     type="text"
                     inputMode="decimal"
+                    required
                     placeholder="0,00"
-                    value={dailyFineInputStr}
-                    onChange={handleDailyFineChange}
-                    onBlur={handleDailyFineBlur}
-                    className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#FF3B30] font-bold outline-none"
+                    value={principalInputStr}
+                    onChange={handlePrincipalChange}
+                    onBlur={handlePrincipalBlur}
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl pl-10 pr-4 py-2.5 text-base font-extrabold text-[#F7F2E8] outline-none tabular-nums"
                   />
                 </div>
-                <span className="text-[10px] text-neutral-400 mt-1 block">Padrão: R$ 20,00 por dia após o vencimento</span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Taxa de Juros (%) *</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    placeholder="0"
+                    value={interestRateInputStr}
+                    onChange={handleInterestRateChange}
+                    className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-base font-extrabold text-[#F7F2E8] outline-none tabular-nums"
+                  />
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A7B3C9] text-sm font-bold">%</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-300 mb-1">Observações do Contrato</label>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Termos específicos ou combinados com o cliente..."
-              className="w-full bg-neutral-900 border border-neutral-800 focus:border-[#8BCF00] rounded-xl p-3 text-sm text-white outline-none"
-            />
-          </div>
+            {/* Automatic Calculation Highlight Card — Rule 5: Big total first, small label underneath */}
+            <div className="bg-[#17223B] p-4 rounded-2xl border border-[#2C3E66] shadow-inner flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <span className="text-[11px] font-bold text-[#9BB0D9] uppercase tracking-wider flex items-center gap-1">
+                  <Calculator className="w-3.5 h-3.5" /> Resultado do Cálculo Automático:
+                </span>
+                <p className="text-sm text-[#C5CEDF]">
+                  Valor Inicial: <strong className="text-[#F7F2E8] tabular-nums">{formatCurrency(totals.principal)}</strong> + Juros ({totals.interestRatePercent}%):{' '}
+                  <strong className="text-[#BCE6CE] tabular-nums">{formatCurrency(totals.interestAmount)}</strong>
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="text-xl font-extrabold text-[#F7F2E8] font-['Outfit'] tabular-nums block leading-tight">
+                  {formatCurrency(totals.totalOriginalAmount)}
+                </span>
+                <span className="text-[11px] text-[#A7B3C9] block mt-0.5">Valor final a pagar</span>
+              </div>
+            </div>
 
-          {/* Modal Footer */}
-          <div className="pt-4 border-t border-neutral-800 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-neutral-300 hover:text-white transition-colors cursor-pointer"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="bg-[#8BCF00] hover:bg-[#9DE000] text-black text-sm font-bold px-6 py-2.5 rounded-xl shadow-lg shadow-[#8BCF00]/20 transition-all cursor-pointer"
-            >
-              Criar Empréstimo ({formatCurrency(totals.totalOriginalAmount)})
-            </button>
-          </div>
-        </form>
+            {/* Payment Frequency / Schedule & Route Controls */}
+            <div className="space-y-4 bg-[#0D1527] p-4 rounded-2xl border border-[#253659]">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-bold text-[#F7F2E8]">
+                    Modalidade / Cronograma de Pagamento *
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#9BB0D9]">
+                    {paymentFrequency === 'diaria'
+                      ? 'Cobrança diária (Seg-Sáb/Rotas)'
+                      : paymentFrequency === 'pagamento_unico_30'
+                      ? 'Vencimento integral'
+                      : 'Parcelamento mensal'}
+                  </span>
+                </div>
+
+                {/* Schedule / Type Button Selector */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleFrequencyChange('diaria')}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      paymentFrequency === 'diaria'
+                        ? 'bg-[#253659] border-[#5B76AD] text-[#F7F2E8]'
+                        : 'bg-[#111A2E] border-[#253659] text-[#A7B3C9] hover:border-[#3B5180] hover:text-[#F7F2E8]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wide">Diário</span>
+                      <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'diaria' ? 'bg-[#F7F2E8]' : 'bg-[#4B5E82]'}`} />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#C5CEDF]">Cobrança Diária & Rota</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleFrequencyChange('pagamento_unico_30')}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      paymentFrequency === 'pagamento_unico_30'
+                        ? 'bg-[#253659] border-[#5B76AD] text-[#F7F2E8]'
+                        : 'bg-[#111A2E] border-[#253659] text-[#A7B3C9] hover:border-[#3B5180] hover:text-[#F7F2E8]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wide">Pagamento Único</span>
+                      <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'pagamento_unico_30' ? 'bg-[#F7F2E8]' : 'bg-[#4B5E82]'}`} />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#C5CEDF]">Até 30 dias corrida</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleFrequencyChange('parcelado')}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      paymentFrequency === 'parcelado'
+                        ? 'bg-[#253659] border-[#5B76AD] text-[#F7F2E8]'
+                        : 'bg-[#111A2E] border-[#253659] text-[#A7B3C9] hover:border-[#3B5180] hover:text-[#F7F2E8]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wide">Parcelado</span>
+                      <span className={`w-2 h-2 rounded-full ${paymentFrequency === 'parcelado' ? 'bg-[#F7F2E8]' : 'bg-[#4B5E82]'}`} />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#C5CEDF]">Mensal Personalizado</span>
+                  </button>
+                </div>
+
+                <div className="mt-2.5">
+                  <label className="block text-[11px] text-[#A7B3C9] mb-1">
+                    Seletor de Frequência de Pagamento / Tipo:
+                  </label>
+                  <select
+                    value={paymentFrequency}
+                    onChange={(e) => handleFrequencyChange(e.target.value as PaymentFrequency)}
+                    aria-label="Tipo e cronograma de pagamento"
+                    className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2 text-xs text-[#F7F2E8] outline-none"
+                  >
+                    <option value="diaria">Diário (Cobrança Diária em Rota)</option>
+                    <option value="pagamento_unico_30">Pagamento Único (até 30 dias)</option>
+                    <option value="parcelado">Parcelado (Mensal Personalizado)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Route Selection and Mode */}
+              <div className="pt-2 border-t border-[#1E2C4D]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-[#C5CEDF] mb-1 flex items-center gap-1.5">
+                      <RouteIcon className="w-3.5 h-3.5 text-[#A7B3C9]" /> Rota de Cobrança / Setor
+                    </label>
+                    <select
+                      value={collectionRoute}
+                      onChange={(e) => setCollectionRoute(e.target.value)}
+                      aria-label="Rota de cobrança"
+                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm text-[#F7F2E8] outline-none"
+                    >
+                      {AVAILABLE_ROUTES.map((route) => (
+                        <option key={route} value={route}>
+                          {route}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                      {paymentFrequency === 'diaria'
+                        ? 'Rota atribuída aos cobradores para visita presencial diária'
+                        : 'Setor geográfico de atendimento'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-[#C5CEDF] mb-1 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#A7B3C9]" /> Modalidade de Recolhimento
+                    </label>
+                    <select
+                      value={collectionMode}
+                      onChange={(e) => setCollectionMode(e.target.value as any)}
+                      aria-label="Modalidade de recolhimento"
+                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm text-[#F7F2E8] outline-none"
+                    >
+                      <option value="cobranca_externa_rota">Cobrança Externa em Rota (Presencial)</option>
+                      <option value="cobranca_balcao_pix">Balcão / PIX Remoto Direto</option>
+                    </select>
+                    <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                      Define o fluxo operacional da cobrança
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Installments & Dates */}
+              <div className="pt-2 border-t border-[#1E2C4D] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {paymentFrequency === 'diaria' ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-[#C5CEDF]">
+                        Número de Dias / Parcelas Diárias *
+                      </label>
+                      <span className="text-[11px] font-bold text-[#9BB0D9] font-mono tabular-nums">
+                        {formatCurrency(totals.totalOriginalAmount / (installmentsCount || 1))}/dia
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      value={installmentsCount}
+                      onChange={(e) => handleInstallmentsCountChange(parseInt(e.target.value) || 1)}
+                      aria-label="Quantidade de parcelas diárias"
+                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#F7F2E8] outline-none tabular-nums"
+                    />
+                    <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                      Ex: 20 dias, 26 dias úteis ou 30 dias corridos
+                    </span>
+                  </div>
+                ) : paymentFrequency === 'parcelado' ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-[#C5CEDF]">
+                        Quantidade de Parcelas Mensais *
+                      </label>
+                      <span className="text-[11px] font-bold text-[#9BB0D9] font-mono tabular-nums">
+                        {formatCurrency(totals.totalOriginalAmount / (installmentsCount || 1))}/mês
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      min="2"
+                      max="24"
+                      value={installmentsCount}
+                      onChange={(e) => handleInstallmentsCountChange(parseInt(e.target.value) || 2)}
+                      aria-label="Quantidade de parcelas mensais"
+                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#F7F2E8] outline-none tabular-nums"
+                    />
+                    <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                      Divisão em parcelas com vencimento a cada 30 dias
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">
+                      Parcelas da Modalidade
+                    </label>
+                    <input
+                      type="text"
+                      disabled
+                      value="1 Parcela Única (Pagamento Integral)"
+                      className="w-full bg-[#17223B]/60 border border-[#253659] rounded-xl px-3.5 py-2.5 text-sm text-[#A7B3C9] outline-none cursor-not-allowed"
+                    />
+                    <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                      Amortização em um único pagamento no vencimento
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Data do Empréstimo</label>
+                  <input
+                    type="date"
+                    value={loanDate}
+                    onChange={(e) => setLoanDate(e.target.value)}
+                    className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm text-[#F7F2E8] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Data de Vencimento Final *</label>
+                  <input
+                    type="date"
+                    required
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3.5 py-2.5 text-sm text-[#F7F2E8] outline-none"
+                  />
+                  <span className="text-[10px] text-[#A7B3C9] mt-0.5 block">
+                    {paymentFrequency === 'diaria'
+                      ? `Vencimento da última parcela (${installmentsCount}º dia)`
+                      : 'Data limite para liquidação'}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Multa Diária por Atraso (R$/dia)</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A7B3C9] text-sm font-bold">R$</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={dailyFineInputStr}
+                      onChange={handleDailyFineChange}
+                      onBlur={handleDailyFineBlur}
+                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#EB8F8F] font-bold outline-none tabular-nums"
+                    />
+                  </div>
+                  <span className="text-[10px] text-[#A7B3C9] mt-1 block">Padrão: R$ 20,00 por dia após o vencimento</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="block text-xs font-semibold text-[#C5CEDF] mb-1">Observações do Contrato</label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Termos específicos ou combinados com o cliente..."
+                className="w-full bg-[#0D1527] border border-[#253659] focus:border-[#4B669B] rounded-xl p-3 text-sm text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
+              />
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-4 border-t border-[#253659] flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-[#A7B3C9] hover:text-[#F7F2E8] hover:bg-[#17223B] transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] text-sm font-extrabold px-6 py-2.5 rounded-xl shadow-lg shadow-[#060A14]/40 transition-all cursor-pointer tabular-nums"
+              >
+                Criar Empréstimo ({formatCurrency(totals.totalOriginalAmount)})
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
 
-    <SuccessModal
-      isOpen={isSuccessModalOpen}
-      onClose={handleSuccessClose}
-      title="Empréstimo Registrado"
-      message="EMPRÉSTIMO CONCLUÍDO COM SUCESSO"
-      buttonLabel="OK / CONCLUIR"
-    />
+      <SuccessModal
+        isOpen={isSuccessModalOpen}
+        onClose={handleSuccessClose}
+        title="Empréstimo Registrado"
+        message="EMPRÉSTIMO CONCLUÍDO COM SUCESSO"
+        buttonLabel="OK / CONCLUIR"
+      />
     </>
   );
 };

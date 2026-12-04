@@ -116,6 +116,7 @@ interface AppContextType {
   
   // Auth State
   isAuthenticated: boolean;
+  isAuthLoading: boolean;
   setIsAuthenticated: (authenticated: boolean) => void;
   loginWithCustomUser: (user: UserProfile) => void;
   logout: () => void;
@@ -297,8 +298,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentUser, setCurrentUser] = useState<UserProfile>(INITIAL_USER_PROFILES[1]);
   // Do NOT trust localStorage alone for authentication/admin role; verified via onAuthStateChanged
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => getLocalAuditLogs());
   const isSelfRegisteringRef = useRef<boolean>(false);
+  const employeesRef = useRef<EmployeeUser[]>(employees);
+
+  useEffect(() => {
+    employeesRef.current = employees;
+  }, [employees]);
 
   // Run database migrations on mount
   useEffect(() => {
@@ -316,11 +323,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCurrentUser(sanitizedUser);
     setIsAuthenticated(true);
+    setIsAuthLoading(false);
     localStorage.setItem(`${STORAGE_KEY}_user`, JSON.stringify(sanitizedUser));
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+    setIsAuthLoading(false);
     setCurrentUser(INITIAL_USER_PROFILES[1]);
     localStorage.removeItem(`${STORAGE_KEY}_auth`);
     localStorage.removeItem(`${STORAGE_KEY}_user`);
@@ -328,7 +337,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       auth.signOut().catch(() => {});
     }
   };
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTabState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const savedTab = sessionStorage.getItem(`${STORAGE_KEY}_active_tab`);
+      const validTabs = new Set(['dashboard', 'clients', 'loans', 'reports', 'map', 'employees', 'settings']);
+      if (savedTab && validTabs.has(savedTab)) {
+        return savedTab;
+      }
+    }
+    return 'dashboard';
+  });
+
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(`${STORAGE_KEY}_active_tab`, tab);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('todos');
 
@@ -418,51 +443,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Cloud Firestore & RTDB listeners strictly guarded by verified Firebase Auth session
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       if (isSelfRegisteringRef.current) {
+        setIsAuthLoading(false);
         return;
       }
 
-      if (!user) {
-        detachAllListeners();
-        setIsAuthenticated(false);
-        localStorage.removeItem(`${STORAGE_KEY}_auth`);
-        return;
-      }
-
-      const userEmail = (user.email || '').trim().toLowerCase();
-      let isUserAdmin = false;
       try {
-        const tokenResult = await user.getIdTokenResult();
-        isUserAdmin = isAuthorizedAdminAccount({
-          claims: tokenResult.claims,
-          email: user.email,
-          emailVerified: user.emailVerified,
-        });
-      } catch (claimErr) {
-        console.warn('Admin verification note:', claimErr);
-        isUserAdmin = isAuthorizedAdminAccount({
-          email: user.email,
-          emailVerified: user.emailVerified,
-        });
-      }
+        if (!user) {
+          detachAllListeners();
+          setIsAuthenticated(false);
+          localStorage.removeItem(`${STORAGE_KEY}_auth`);
+          return;
+        }
 
-      // Verify employee approval before establishing authenticated session or listeners
-      let matchedEmployee: EmployeeUser | undefined = undefined;
-      if (!isUserAdmin) {
-        if (db) {
-          try {
-            const empSnap = await getDoc(doc(db, 'employees', user.uid));
-            if (empSnap.exists()) {
-              matchedEmployee = sanitizeEmployeeRecord(empSnap.data() as EmployeeUser);
+        const userEmail = (user.email || '').trim().toLowerCase();
+        let isUserAdmin = false;
+        try {
+          const tokenResult = await user.getIdTokenResult();
+          isUserAdmin = isAuthorizedAdminAccount({
+            claims: tokenResult.claims,
+            email: user.email,
+            emailVerified: user.emailVerified,
+          });
+        } catch (claimErr) {
+          console.warn('Admin verification note:', claimErr);
+          isUserAdmin = isAuthorizedAdminAccount({
+            email: user.email,
+            emailVerified: user.emailVerified,
+          });
+        }
+
+        // Verify employee approval before establishing authenticated session or listeners
+        let matchedEmployee: EmployeeUser | undefined = undefined;
+        if (!isUserAdmin) {
+          if (db) {
+            try {
+              const empSnap = await getDoc(doc(db, 'employees', user.uid));
+              if (empSnap.exists()) {
+                matchedEmployee = sanitizeEmployeeRecord(empSnap.data() as EmployeeUser);
+              }
+            } catch (err) {
+              console.warn('Employee profile verification note:', err);
             }
-          } catch (err) {
-            console.warn('Employee profile verification note:', err);
           }
-        }
-        if (!matchedEmployee) {
-          matchedEmployee = employees.find(
-            (e) => e.id === user.uid || e.email.trim().toLowerCase() === userEmail
-          );
-        }
+          if (!matchedEmployee) {
+            matchedEmployee = employeesRef.current.find(
+              (e) => e.id === user.uid || e.email.trim().toLowerCase() === userEmail
+            );
+          }
 
         const isEmpApproved =
           matchedEmployee &&
@@ -499,6 +526,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
         setCurrentUser(adminProfile);
         setIsAuthenticated(true);
+      }
+
+      if (typeof window !== 'undefined') {
+        const providerId = user.providerData?.[0]?.providerId || '';
+        if (providerId === 'apple.com') {
+          localStorage.setItem('credicontrol_last_login_method', 'apple');
+        } else if (providerId === 'google.com') {
+          localStorage.setItem('credicontrol_last_login_method', 'google');
+        } else if (providerId === 'password') {
+          localStorage.setItem('credicontrol_last_login_method', 'email');
+        }
       }
 
       // Run online health-check only once authenticated
@@ -818,6 +856,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch (err) {
           console.warn('Employee notifications snapshot attach note:', err);
         }
+      }
+      } finally {
+        setIsAuthLoading(false);
       }
     });
 
@@ -1336,11 +1377,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const cleanEmail = (employeeData.email || '').trim().toLowerCase();
-    const cleanPass = initialPassword?.trim() || '';
+    const rawPass = initialPassword || '';
 
     let provisionedUid = `emp_${Date.now()}`;
-    if (cleanPass) {
-      if (cleanPass.length < 6) {
+    if (rawPass) {
+      if (rawPass.length < 6) {
         throw new Error('A senha inicial deve possuir pelo menos 6 caracteres para criação no Firebase Auth.');
       }
       const workerName = `CrediControlProvisionWorker_${Date.now()}`;
@@ -1348,7 +1389,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const secondaryApp = existingWorker || initializeApp(firebaseConfig, workerName);
       const secondaryAuth = getAuth(secondaryApp);
       try {
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, cleanPass);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, rawPass);
         provisionedUid = cred.user.uid;
       } catch (err: any) {
         const code = err?.code || '';
@@ -1548,8 +1589,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let createdEmailUser = false;
 
     if (data.registrationMethod === 'email_password') {
-      const cleanPassword = data.password?.trim() || '';
-      if (cleanPassword.length < 6) {
+      const rawPassword = data.password || '';
+      if (rawPassword.length < 6) {
         return {
           success: false,
           employee: {} as EmployeeUser,
@@ -1559,7 +1600,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       isSelfRegisteringRef.current = true;
       try {
-        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanPassword);
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, rawPassword);
         firebaseUid = cred.user.uid;
         createdEmailUser = true;
       } catch (err: any) {
@@ -1852,19 +1893,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     inputEmail: string,
     inputPassword: string
   ): Promise<{ success: boolean; message?: string; user?: UserProfile; employee?: EmployeeUser }> => {
-    const cleanEmail = inputEmail.trim().toLowerCase();
-    const cleanPass = inputPassword;
+    const cleanEmail = inputEmail.trim();
 
-    if (!cleanEmail || !cleanPass) {
+    if (!cleanEmail || !inputPassword) {
       return {
         success: false,
         message: 'Preencha seu e-mail e senha de acesso.',
       };
     }
 
+    if (inputEmail !== inputEmail.toLowerCase()) {
+      return {
+        success: false,
+        message: 'E-mail ou senha incorretos.',
+      };
+    }
+
     let fbUser;
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, cleanPass);
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, inputPassword);
       fbUser = cred.user;
     } catch (fbErr: any) {
       const fbCode = fbErr?.code || '';
@@ -2089,6 +2136,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         settings,
         currentUser,
         isAuthenticated,
+        isAuthLoading,
         setIsAuthenticated,
         loginWithCustomUser,
         logout,

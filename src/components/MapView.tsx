@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { MapPin, Navigation, ExternalLink, Phone, MessageSquare } from 'lucide-react';
+import { MapPin, Navigation } from 'lucide-react';
 import L from 'leaflet';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, getLoanFinancialSummary } from '../utils/calculations';
-import { openWhatsAppChat } from '../utils/whatsapp';
 import { escapeHtml } from '../utils/securityValidator';
 
 export const MapView: React.FC = () => {
@@ -34,11 +33,11 @@ export const MapView: React.FC = () => {
         0
       );
 
-      const color = hasOverdue ? '#FF3B30' : totalRemaining > 0 ? '#8BCF00' : '#30B0C7';
+      const color = hasOverdue ? '#C95B5B' : totalRemaining > 0 ? '#7D95C4' : '#D8CEBC';
 
       const customIcon = L.divIcon({
         className: 'custom-map-marker',
-        html: `<div style="background-color: ${color}; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #000; box-shadow: 0 0 14px ${color}; display: flex; align-items: center; justify-content: center; color: #000; font-weight: bold; font-size: 11px;">$</div>`,
+        html: `<div style="background-color: ${color}; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #0B1120; box-shadow: 0 4px 12px rgba(11,17,32,0.6); display: flex; align-items: center; justify-content: center; color: #0B1120; font-weight: 800; font-size: 11px;">$</div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 13],
       });
@@ -47,10 +46,10 @@ export const MapView: React.FC = () => {
 
       const popupContent = `
         <div style="font-family: sans-serif; padding: 4px; min-width: 180px;">
-          <b style="font-size: 14px; color: #000;">${escapeHtml(client.fullName)}</b><br/>
-          <span style="font-size: 11px; color: #555;">${escapeHtml(client.address.street)}, ${escapeHtml(client.address.number)}</span><br/>
-          <span style="font-size: 11px; color: #555;">${escapeHtml(client.address.neighborhood)} - ${escapeHtml(client.address.city)}</span><br/>
-          <div style="margin-top: 6px; color: #1a531b; font-weight: bold; font-size: 12px;">
+          <b style="font-size: 14px; color: #0F172A;">${escapeHtml(client.fullName)}</b><br/>
+          <span style="font-size: 11px; color: #475569;">${escapeHtml(client.address.street)}, ${escapeHtml(client.address.number)}</span><br/>
+          <span style="font-size: 11px; color: #475569;">${escapeHtml(client.address.neighborhood)} - ${escapeHtml(client.address.city)}</span><br/>
+          <div style="margin-top: 6px; color: #0F172A; font-weight: bold; font-size: 12px;">
             Saldo Devedor: R$ ${totalRemaining.toFixed(2)}
           </div>
         </div>
@@ -69,30 +68,30 @@ export const MapView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-white font-['Outfit'] flex items-center gap-2.5">
-            <MapPin className="w-7 h-7 text-[#8BCF00]" /> Mapa Geográfico de Clientes & Cobranças
+          <h2 className="text-2xl font-extrabold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2.5">
+            <MapPin className="w-7 h-7 text-[#A7B3C9]" /> Mapa Geográfico de Clientes & Cobranças
           </h2>
-          <p className="text-neutral-400 text-sm mt-0.5">
+          <p className="text-[#A7B3C9] text-sm mt-0.5">
             Visualize a localização das residências no mapa para planejamento de rotas presenciais e cobranças.
           </p>
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-4 bg-[#1C1C1C] p-3 rounded-2xl border border-neutral-800 text-xs">
-          <span className="flex items-center gap-1.5 text-[#8BCF00] font-semibold">
-            <span className="w-3 h-3 rounded-full bg-[#8BCF00]"></span> Em dia 🟢
+        <div className="flex items-center gap-4 bg-[#111A2E] p-3 rounded-2xl border border-[#253659] text-xs">
+          <span className="flex items-center gap-1.5 text-[#C5CEDF] font-semibold">
+            <span className="w-3 h-3 rounded-full bg-[#7D95C4]"></span> Em dia
           </span>
-          <span className="flex items-center gap-1.5 text-[#FF3B30] font-semibold">
-            <span className="w-3 h-3 rounded-full bg-[#FF3B30]"></span> Em Atraso 🔴
+          <span className="flex items-center gap-1.5 text-[#EB8F8F] font-semibold">
+            <span className="w-3 h-3 rounded-full bg-[#C95B5B]"></span> Em Atraso
           </span>
-          <span className="flex items-center gap-1.5 text-cyan-400 font-semibold">
-            <span className="w-3 h-3 rounded-full bg-cyan-400"></span> Quitados 🔵
+          <span className="flex items-center gap-1.5 text-[#D8CEBC] font-semibold">
+            <span className="w-3 h-3 rounded-full bg-[#D8CEBC]"></span> Quitados
           </span>
         </div>
       </div>
 
       {/* Map container */}
-      <div className="bg-[#1C1C1C] rounded-3xl border border-neutral-800 p-2 shadow-2xl overflow-hidden">
+      <div className="bg-[#111A2E] rounded-3xl border border-[#253659] p-2 shadow-2xl overflow-hidden">
         <div ref={mapContainerRef} className="w-full h-[600px] rounded-2xl overflow-hidden z-10" />
       </div>
 
@@ -111,14 +110,26 @@ export const MapView: React.FC = () => {
           return (
             <div
               key={client.id}
-              className="bg-[#1C1C1C] border border-neutral-800 p-4 rounded-2xl hover:border-neutral-700 transition-all flex items-center justify-between"
+              className="bg-[#111A2E] border border-[#253659] p-4 rounded-2xl hover:border-[#3B5180] transition-all flex items-center justify-between gap-3"
             >
-              <div>
-                <h4 className="font-bold text-white text-sm">{client.fullName}</h4>
-                <p className="text-xs text-neutral-400 truncate max-w-[200px]">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      hasOverdue ? 'bg-[#C95B5B]' : totalRemaining > 0 ? 'bg-[#7D95C4]' : 'bg-[#D8CEBC]'
+                    }`}
+                  />
+                  <h4 className="font-bold text-[#F7F2E8] text-sm truncate">{client.fullName}</h4>
+                </div>
+                <p className="text-xs text-[#A7B3C9] truncate max-w-[200px] mt-0.5">
                   {client.address.street}, {client.address.number} - {client.address.neighborhood}
                 </p>
-                <span className="text-xs font-bold text-[#8BCF00] mt-1 block">{formatCurrency(totalRemaining)}</span>
+                <div className="mt-2">
+                  <span className="text-sm font-extrabold text-[#F7F2E8] tabular-nums block leading-tight">
+                    {formatCurrency(totalRemaining)}
+                  </span>
+                  <span className="text-[10px] text-[#A7B3C9]">Saldo devedor</span>
+                </div>
               </div>
 
               <button
@@ -126,7 +137,7 @@ export const MapView: React.FC = () => {
                   setSelectedClientDetail(client);
                   setActiveTab('clients');
                 }}
-                className="p-2.5 bg-neutral-800 hover:bg-[#8BCF00] text-neutral-300 hover:text-black rounded-xl transition-all cursor-pointer"
+                className="p-2.5 bg-[#17223B] hover:bg-[#1E2C4D] text-[#C5CEDF] hover:text-[#F7F2E8] border border-[#253659] rounded-xl transition-all cursor-pointer shrink-0"
                 title="Ver perfil completo"
               >
                 <Navigation className="w-4 h-4" />

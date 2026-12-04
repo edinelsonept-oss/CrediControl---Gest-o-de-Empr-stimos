@@ -148,58 +148,6 @@ service cloud.firestore {
         data.timestamp is string && data.timestamp.size() <= 64;
     }
 
-    function isValidAiConversation(data) {
-      return data is map &&
-        !('password' in data) &&
-        data.keys().hasAll(['id', 'userId', 'title', 'module', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly([
-          'id', 'userId', 'userEmail', 'userName', 'userRole',
-          'title', 'module', 'messages', 'createdAt', 'updatedAt'
-        ]) &&
-        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
-        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-        data.title is string && data.title.size() <= 200 &&
-        data.module is string && data.module.size() <= 40 &&
-        data.createdAt is string && data.createdAt.size() <= 64 &&
-        data.updatedAt is string && data.updatedAt.size() <= 64 &&
-        (!('messages' in data) || (data.messages is list && data.messages.size() <= 100));
-    }
-
-    function isValidAiUsageLog(data) {
-      return data is map &&
-        !('password' in data) &&
-        data.keys().hasAll(['id', 'userId', 'module', 'model', 'totalTokens', 'success', 'createdAt', 'dateKey']) &&
-        data.keys().hasOnly([
-          'id', 'userId', 'userEmail', 'userName', 'userRole', 'module', 'model',
-          'inputTokens', 'outputTokens', 'totalTokens', 'success', 'errorMessage',
-          'createdAt', 'dateKey'
-        ]) &&
-        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
-        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-        data.module is string && data.module.size() <= 40 &&
-        data.model is string && data.model.size() <= 60 &&
-        data.success is bool &&
-        data.createdAt is string && data.createdAt.size() <= 64 &&
-        data.dateKey is string && data.dateKey.size() <= 20;
-    }
-
-    function isValidAiSettings(data) {
-      return data is map &&
-        !('password' in data) &&
-        !('apiKey' in data) &&
-        !('openAiApiKey' in data) &&
-        data.keys().hasAll(['id', 'enabled', 'model', 'dailyRequestLimitAdmin', 'dailyRequestLimitEmployee']) &&
-        data.keys().hasOnly([
-          'id', 'enabled', 'model', 'temperature', 'maxOutputTokens',
-          'dailyRequestLimitAdmin', 'dailyRequestLimitEmployee', 'maskPiiBeforeAI',
-          'collectionTone', 'allowEmployeeModules', 'updatedAt', 'updatedBy'
-        ]) &&
-        data.id == 'config' &&
-        data.enabled is bool &&
-        data.model in ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'] &&
-        (!('allowEmployeeModules' in data) || (data.allowEmployeeModules is list && data.allowEmployeeModules.size() <= 10));
-    }
-
     // Clients Collection
     match /clients/{clientId} {
       allow get: if isValidId(clientId) && isAuthorizedStaff();
@@ -264,31 +212,6 @@ service cloud.firestore {
         (isSignedIn() && incoming().userId == request.auth.uid)
       );
       allow update, delete: if false;
-    }
-
-    // CrediControl AI Conversations
-    match /ai_conversations/{conversationId} {
-      allow get: if isValidId(conversationId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
-      allow list: if isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid);
-      allow create: if isValidId(conversationId) && isValidAiConversation(incoming()) && incoming().id == conversationId && isAuthorizedStaff() && incoming().userId == request.auth.uid;
-      allow update: if isValidId(conversationId) && isValidAiConversation(incoming()) && isAuthorizedStaff() && existing().userId == request.auth.uid && incoming().userId == existing().userId;
-      allow delete: if isValidId(conversationId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
-    }
-
-    // CrediControl AI Usage Logs
-    match /ai_usage_logs/{logId} {
-      allow get: if isValidId(logId) && (isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid));
-      allow list: if isAdmin() || (isApprovedEmployee() && existing().userId == request.auth.uid);
-      allow create: if isValidId(logId) && isValidAiUsageLog(incoming()) && incoming().id == logId && isAuthorizedStaff() && incoming().userId == request.auth.uid;
-      allow update, delete: if false;
-    }
-
-    // CrediControl AI Administrative Settings
-    match /ai_settings/{settingId} {
-      allow get: if isValidId(settingId) && isAuthorizedStaff();
-      allow list: if isAdmin();
-      allow create, update: if isValidId(settingId) && isValidAiSettings(incoming()) && isAdmin();
-      allow delete: if isValidId(settingId) && isAdmin();
     }
 
     // Connection Health-Check (Authenticated get only)

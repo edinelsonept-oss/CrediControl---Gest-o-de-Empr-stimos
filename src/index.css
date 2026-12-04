@@ -1,1 +1,49 @@
 @import "tailwindcss";
+
+:root {
+  --cc-bg-canvas: #0B1120;
+  --cc-bg-surface: #111A2E;
+  --cc-bg-elevated: #17223B;
+  --cc-bg-hover: #1E2C4D;
+  --cc-border: #253659;
+  --cc-border-strong: #324773;
+  --cc-text-primary: #F7F2E8;
+  --cc-text-secondary: #A7B3C9;
+  --cc-text-muted: #7C8AA6;
+  --cc-accent: #8BCF00;
+  --cc-accent-hover: #9CE00A;
+  --cc-accent-ink: #0B1120;
+
+  /* Payment Screen Distinct Light Warm Theme */
+  --cc-pay-canvas: #F6F0E4;
+  --cc-pay-surface: #FAF6EE;
+  --cc-pay-elevated: #ECE4D3;
+  --cc-pay-border: #D4CBB8;
+  --cc-pay-ink: #0F172A;
+  --cc-pay-muted: #4C5973;
+}
+
+html,
+body {
+  background-color: var(--cc-bg-canvas);
+  color: var(--cc-text-primary);
+}
+
+/* Custom Navy Scrollbar (No Pure Black / Pure White) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0E1629;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #253659;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334A78;
+}

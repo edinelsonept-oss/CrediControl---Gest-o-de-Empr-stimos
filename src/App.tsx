@@ -16,12 +16,13 @@ import { SettingsView } from './components/SettingsView';
 import { EmployeesView } from './components/EmployeesView';
 import { LoginView } from './components/LoginView';
 import { FirebaseSyncBanner } from './components/FirebaseSyncBanner';
-import { CrediControlAIView } from './modules/ai/CrediControlAIView';
+import { BrandMascot } from './components/BrandMascot';
 import { Client } from './types';
 
 function AppContent() {
   const {
     isAuthenticated,
+    isAuthLoading,
     currentUser,
     activeTab,
     selectedClientDetail,
@@ -43,6 +44,23 @@ function AppContent() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
 
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-[#0B1120] text-[#F7F2E8] flex flex-col items-center justify-center gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="w-16 h-16 rounded-2xl bg-[#111A2E] border border-[#253659] flex items-center justify-center shadow-lg">
+          <BrandMascot size={46} />
+        </div>
+        <div className="text-center space-y-1.5">
+          <p className="text-sm font-bold text-[#F7F2E8] font-['Outfit']">CrediControl</p>
+          <div className="flex items-center justify-center gap-2 text-xs text-[#A7B3C9]">
+            <span className="w-3.5 h-3.5 border-2 border-[#A7B3C9] border-t-transparent rounded-full animate-spin" />
+            <span>Verificando sessão...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return <LoginView />;
   }
@@ -62,7 +80,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-[#0B1120] text-[#F7F2E8] flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
       {/* Sidebar navigation */}
       <Sidebar isMobileOpen={isMobileOpen} setIsMobileOpen={setIsMobileOpen} />
 
@@ -97,7 +115,6 @@ function AppContent() {
 
           {activeTab === 'loans' && <LoanList />}
           {activeTab === 'map' && <MapView />}
-          {activeTab === 'ai' && <CrediControlAIView />}
           {activeTab === 'reports' && <ReportsView />}
           {activeTab === 'employees' && (currentUser.role === 'admin' ? <EmployeesView /> : <Dashboard />)}
           {activeTab === 'settings' && <SettingsView />}
