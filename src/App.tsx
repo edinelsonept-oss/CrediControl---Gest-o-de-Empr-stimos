@@ -16,7 +16,6 @@ import { SettingsView } from './components/SettingsView';
 import { EmployeesView } from './components/EmployeesView';
 import { LoginView } from './components/LoginView';
 import { FirebaseSyncBanner } from './components/FirebaseSyncBanner';
-import { BrandMascot } from './components/BrandMascot';
 import { Client } from './types';
 
 function AppContent() {
@@ -46,16 +45,13 @@ function AppContent() {
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen bg-[#0B1120] text-[#F7F2E8] flex flex-col items-center justify-center gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
-        <div className="w-16 h-16 rounded-2xl bg-[#111A2E] border border-[#253659] flex items-center justify-center shadow-lg">
-          <BrandMascot size={46} />
+      <div className="min-h-screen bg-[#121212] text-white flex flex-col items-center justify-center gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="w-12 h-12 rounded-2xl bg-[#8BCF00]/15 border border-[#8BCF00]/40 flex items-center justify-center shadow-[0_0_20px_rgba(139,207,0,0.15)]">
+          <div className="w-6 h-6 border-2 border-[#8BCF00] border-t-transparent rounded-full animate-spin" />
         </div>
-        <div className="text-center space-y-1.5">
-          <p className="text-sm font-bold text-[#F7F2E8] font-['Outfit']">CrediControl</p>
-          <div className="flex items-center justify-center gap-2 text-xs text-[#A7B3C9]">
-            <span className="w-3.5 h-3.5 border-2 border-[#A7B3C9] border-t-transparent rounded-full animate-spin" />
-            <span>Verificando sessão...</span>
-          </div>
+        <div className="text-center space-y-1">
+          <p className="text-sm font-bold text-white font-['Outfit']">CrediControl</p>
+          <p className="text-xs text-neutral-400">Verificando sessão...</p>
         </div>
       </div>
     );
@@ -80,7 +76,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-[#F7F2E8] flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-[#121212] text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
       {/* Sidebar navigation */}
       <Sidebar isMobileOpen={isMobileOpen} setIsMobileOpen={setIsMobileOpen} />
 

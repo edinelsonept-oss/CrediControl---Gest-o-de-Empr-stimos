@@ -6,6 +6,7 @@ import {
   Check,
   X,
   AlertCircle,
+  FileText,
   Shield,
   Maximize2,
   FileCheck,
@@ -76,6 +77,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileGalleryInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Default document title generator
   const getDefaultTitle = useCallback((type: ClientDocument['type']) => {
     const today = new Date().toLocaleDateString('pt-BR');
     switch (type) {
@@ -94,6 +96,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     }
   }, [client.fullName]);
 
+  // Cleanly stop any active media stream
   const stopCameraStream = useCallback(() => {
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((track) => {
@@ -109,6 +112,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setIsStreaming(false);
   }, []);
 
+  // Enumerate video devices
   const refreshVideoDevices = useCallback(async () => {
     try {
       if (navigator.mediaDevices?.enumerateDevices) {
@@ -121,6 +125,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     }
   }, []);
 
+  // Start camera stream with progressive constraint cascade
   const startCameraStream = useCallback(async (overrideFacingMode?: 'environment' | 'user', overrideDeviceId?: string) => {
     stopCameraStream();
     setCameraError(null);
@@ -129,6 +134,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     const activeFacing = overrideFacingMode || facingMode;
     const activeDeviceId = overrideDeviceId !== undefined ? overrideDeviceId : selectedDeviceId;
 
+    // 1. Verify Security Context (HTTPS / localhost)
     if (typeof window !== 'undefined' && window.isSecureContext === false) {
       setIsInitializingCamera(false);
       setCameraError({
@@ -144,6 +150,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       return;
     }
 
+    // 2. Verify MediaDevices API availability
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setIsInitializingCamera(false);
       setPermissionState('unsupported');
@@ -159,15 +166,18 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       return;
     }
 
+    // 3. Progressive Constraint Fallback Cascade to prevent OverconstrainedError
     const constraintAttempts: MediaStreamConstraints[] = [];
 
     if (activeDeviceId) {
+      // Direct device selection
       constraintAttempts.push({
         video: { deviceId: { exact: activeDeviceId } },
         audio: false,
       });
     }
 
+    // Attempt 1: High resolution ideal with facingMode
     constraintAttempts.push({
       video: {
         facingMode: { ideal: activeFacing },
@@ -177,6 +187,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       audio: false,
     });
 
+    // Attempt 2: Standard resolution
     constraintAttempts.push({
       video: {
         facingMode: { ideal: activeFacing },
@@ -186,6 +197,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       audio: false,
     });
 
+    // Attempt 3: Simple facingMode
     constraintAttempts.push({
       video: {
         facingMode: activeFacing,
@@ -193,6 +205,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       audio: false,
     });
 
+    // Attempt 4: Any available video stream
     constraintAttempts.push({
       video: true,
       audio: false,
@@ -209,6 +222,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
         }
       } catch (err: any) {
         lastError = err;
+        // If user actively denied, no need to attempt looser constraints
         if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
           break;
         }
@@ -233,6 +247,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       return;
     }
 
+    // Handle Failure Cases Gracefully
     setIsInitializingCamera(false);
     const errName = lastError?.name || '';
     const errMessage = lastError?.message || '';
@@ -294,12 +309,14 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     }
   }, [facingMode, selectedDeviceId, stopCameraStream, refreshVideoDevices]);
 
+  // Initial permission and device probe on modal opening
   useEffect(() => {
     if (!isOpen) {
       stopCameraStream();
       return;
     }
 
+    // Reset state for new scanning session
     setMode('camera');
     setDocType('contrato_assinado');
     setDocTitle(getDefaultTitle('contrato_assinado'));
@@ -314,6 +331,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
     let isMounted = true;
 
+    // Check navigator.permissions if supported
     if (navigator.permissions?.query) {
       navigator.permissions
         .query({ name: 'camera' as any })
@@ -321,11 +339,14 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           if (!isMounted) return;
           if (status.state === 'granted') {
             setPermissionState('granted');
+            // User previously granted permission: automatically stream camera
             startCameraStream();
           } else if (status.state === 'denied') {
             setPermissionState('denied');
+            // Don't spam prompt, show friendly prompt with alternative buttons
           } else {
             setPermissionState('prompt');
+            // 'prompt': start camera stream on user action or auto-try once
             startCameraStream();
           }
 
@@ -341,11 +362,13 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           };
         })
         .catch(() => {
+          // If query fails (e.g. Safari iOS), attempt stream directly
           if (isMounted) {
             startCameraStream();
           }
         });
     } else {
+      // Safari / browsers without query support: initiate stream directly
       startCameraStream();
     }
 
@@ -355,6 +378,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     };
   }, [isOpen, getDefaultTitle, startCameraStream, stopCameraStream]);
 
+  // Toggle between environment (back) and user (front) cameras
   const handleToggleFacingMode = () => {
     const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextFacing);
@@ -362,11 +386,13 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     startCameraStream(nextFacing, '');
   };
 
+  // Switch to specific camera device from dropdown
   const handleSelectDevice = (deviceId: string) => {
     setSelectedDeviceId(deviceId);
     startCameraStream(facingMode, deviceId);
   };
 
+  // Capture frame from active video element
   const handleCaptureSnapshot = () => {
     if (!videoRef.current) return;
 
@@ -374,6 +400,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     const videoWidth = video.videoWidth || 1280;
     const videoHeight = video.videoHeight || 720;
 
+    // Scale proportionally to max 1600px for optimal balance of sharp legibility and Firestore quota
     const MAX_DIM = 1600;
     let targetWidth = videoWidth;
     let targetHeight = videoHeight;
@@ -408,9 +435,11 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setMode('preview');
   };
 
+  // Process image or PDF file selected via native camera or gallery
   const processSelectedFile = (file: File) => {
     if (!file) return;
 
+    // 1. If PDF Document
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       const sizeFormatted =
         file.size > 1024 * 1024
@@ -427,6 +456,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           name: file.name,
           sizeFormatted,
         });
+        // Auto-fill title from file name if user hasn't typed custom one
         const baseName = file.name.replace(/\.[^/.]+$/, '');
         if (baseName) {
           setDocTitle(baseName);
@@ -438,6 +468,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       return;
     }
 
+    // 2. If Image (JPEG, PNG, WEBP, HEIC)
     const reader = new FileReader();
     reader.onload = (event) => {
       const result = event.target?.result as string;
@@ -453,6 +484,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     reader.readAsDataURL(file);
   };
 
+  // Native photo capture input change
   const handleNativeCameraChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -461,6 +493,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     e.target.value = '';
   };
 
+  // Gallery / PDF file selection
   const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -469,6 +502,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     e.target.value = '';
   };
 
+  // Apply filters and rotations to captured photo
   const applyImageTransformations = useCallback(
     (baseImageUrl: string, filter: FilterType, rotation: number) => {
       if (docFileType === 'pdf') return;
@@ -483,10 +517,12 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        // Apply rotation
         ctx.translate(canvas.width / 2, canvas.height / 2);
         ctx.rotate((rotation * Math.PI) / 180);
         ctx.drawImage(img, -img.width / 2, -img.height / 2);
 
+        // Apply visual document filters
         if (filter !== 'original') {
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const data = imageData.data;
@@ -496,9 +532,11 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
             const g = data[i + 1];
             const b = data[i + 2];
 
+            // Luminance
             const gray = 0.299 * r + 0.587 * g + 0.114 * b;
 
             if (filter === 'document_contrast') {
+              // High contrast to sharpen contract text against white paper
               const contrastFactor = 1.35;
               const enhanced = contrastFactor * (gray - 128) + 128;
               const clamped = Math.max(0, Math.min(255, enhanced));
@@ -506,6 +544,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               data[i + 1] = clamped;
               data[i + 2] = clamped;
             } else if (filter === 'black_and_white') {
+              // Clean black & white scanner threshold
               const threshold = 135;
               const val = gray > threshold ? 255 : 30;
               data[i] = val;
@@ -577,20 +616,20 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#060A14]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-[#111A2E] border border-[#253659] rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[95vh]">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-[#181818] border border-neutral-800 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[95vh]">
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#253659] bg-[#0D1527]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800 bg-neutral-900/60">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#17223B] border border-[#253659] text-[#F7F2E8] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#8BCF00]/15 text-[#8BCF00] flex items-center justify-center">
               <Camera className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#F7F2E8] font-['Outfit'] flex items-center gap-2">
+              <h3 className="text-base font-bold text-white font-['Outfit'] flex items-center gap-2">
                 Scanner de Documentos & Contratos
               </h3>
-              <p className="text-xs text-[#A7B3C9]">
-                Cliente: <span className="text-[#F7F2E8] font-semibold">{client.fullName}</span>
+              <p className="text-xs text-neutral-400">
+                Cliente: <span className="text-white font-semibold">{client.fullName}</span>
               </p>
             </div>
           </div>
@@ -598,7 +637,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#A7B3C9] hover:text-[#F7F2E8] rounded-xl hover:bg-[#17223B] transition-colors cursor-pointer"
+            className="p-1.5 text-neutral-400 hover:text-white rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer"
             title="Fechar scanner"
           >
             <X className="w-5 h-5" />
@@ -609,19 +648,20 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           {mode === 'camera' && (
             <div className="space-y-4">
-              {/* Top Controls */}
-              <div className="bg-[#0D1527] border border-[#253659] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#C5CEDF]">
+              {/* Top Controls: Camera selection & orientation toggle */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-neutral-300">
                 <span className="flex items-center gap-2 font-medium">
-                  <Maximize2 className="w-4 h-4 text-[#A7B3C9] shrink-0" />
+                  <Maximize2 className="w-4 h-4 text-[#8BCF00] shrink-0" />
                   Alinhe o documento (Contrato, RG ou CNH) dentro da moldura.
                 </span>
 
                 <div className="flex items-center gap-2 ml-auto">
+                  {/* Camera Device Switcher (if multiple cameras available) */}
                   {videoDevices.length > 1 && (
                     <select
                       value={selectedDeviceId}
                       onChange={(e) => handleSelectDevice(e.target.value)}
-                      className="bg-[#17223B] text-[#C5CEDF] text-xs rounded-lg px-2.5 py-1 border border-[#253659] outline-none cursor-pointer"
+                      className="bg-neutral-800 text-neutral-300 text-xs rounded-lg px-2.5 py-1 border border-neutral-700 outline-none cursor-pointer"
                       title="Selecionar dispositivo de câmera"
                     >
                       <option value="">Câmera Padrão</option>
@@ -636,45 +676,45 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleToggleFacingMode}
-                    className="flex items-center gap-1.5 text-xs text-[#C5CEDF] hover:text-[#F7F2E8] bg-[#17223B] hover:bg-[#1E2C4D] border border-[#253659] px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 text-xs text-neutral-300 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
                     title="Alternar entre câmera traseira e frontal"
                   >
-                    <SwitchCamera className="w-3.5 h-3.5 text-[#A7B3C9]" />
+                    <SwitchCamera className="w-3.5 h-3.5 text-[#8BCF00]" />
                     <span>{facingMode === 'environment' ? 'Traseira' : 'Frontal'}</span>
                   </button>
                 </div>
               </div>
 
               {/* Camera Viewport / Stream Container */}
-              <div className="relative w-full bg-[#070B14] rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/10] border-2 border-[#253659] flex items-center justify-center shadow-inner">
+              <div className="relative w-full bg-black rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/10] border-2 border-neutral-800 flex items-center justify-center shadow-inner">
                 {isInitializingCamera && (
-                  <div className="absolute inset-0 z-20 bg-[#070B14]/85 flex flex-col items-center justify-center gap-3">
-                    <RefreshCw className="w-8 h-8 text-[#C5CEDF] animate-spin" />
-                    <p className="text-xs text-[#C5CEDF] font-medium">Iniciando câmera do dispositivo...</p>
+                  <div className="absolute inset-0 z-20 bg-neutral-950/85 flex flex-col items-center justify-center gap-3">
+                    <RefreshCw className="w-8 h-8 text-[#8BCF00] animate-spin" />
+                    <p className="text-xs text-neutral-300 font-medium">Iniciando câmera do dispositivo...</p>
                   </div>
                 )}
 
                 {cameraError ? (
                   <div className="p-6 text-center space-y-4 z-10 max-w-lg mx-auto">
-                    <div className="w-13 h-13 rounded-2xl bg-[#262319] text-[#E5C67A] border border-[#4E4527] flex items-center justify-center mx-auto shadow-lg">
+                    <div className="w-13 h-13 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto shadow-lg">
                       <Lock className="w-6 h-6" />
                     </div>
 
                     <div className="space-y-1">
-                      <h4 className="text-sm font-bold text-[#F7F2E8] font-['Outfit']">
+                      <h4 className="text-sm font-bold text-white font-['Outfit']">
                         {cameraError.title}
                       </h4>
-                      <p className="text-xs text-[#C5CEDF] leading-relaxed">
+                      <p className="text-xs text-neutral-300 leading-relaxed">
                         {cameraError.message}
                       </p>
                     </div>
 
                     {/* Expandable Instructions */}
-                    <div className="text-left bg-[#111A2E] rounded-2xl p-3 border border-[#253659] space-y-2">
+                    <div className="text-left bg-neutral-900/90 rounded-2xl p-3 border border-neutral-800 space-y-2">
                       <button
                         type="button"
                         onClick={() => setShowInstructions(!showInstructions)}
-                        className="w-full flex items-center justify-between text-xs font-semibold text-[#C5CEDF] hover:text-[#F7F2E8] hover:underline cursor-pointer"
+                        className="w-full flex items-center justify-between text-xs font-semibold text-[#8BCF00] hover:underline cursor-pointer"
                       >
                         <span className="flex items-center gap-1.5">
                           <Info className="w-3.5 h-3.5" /> Como autorizar a câmera nas configurações
@@ -687,7 +727,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       </button>
 
                       {showInstructions && (
-                        <ul className="text-[11px] text-[#C5CEDF] space-y-1.5 pt-1 pl-2 list-disc list-inside border-t border-[#253659]">
+                        <ul className="text-[11px] text-neutral-300 space-y-1.5 pt-1 pl-2 list-disc list-inside border-t border-neutral-800/80">
                           {cameraError.instructions.map((step, idx) => (
                             <li key={idx} className="leading-normal">{step}</li>
                           ))}
@@ -700,15 +740,15 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => startCameraStream()}
-                        className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] text-xs font-semibold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 border border-[#253659]"
+                        className="bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 border border-neutral-700"
                       >
-                        <RefreshCw className="w-3.5 h-3.5 text-[#A7B3C9]" /> Tentar Câmera Novamente
+                        <RefreshCw className="w-3.5 h-3.5 text-[#8BCF00]" /> Tentar Câmera Novamente
                       </button>
 
                       <button
                         type="button"
                         onClick={() => nativeCameraInputRef.current?.click()}
-                        className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-lg shadow-[#060A14]/40"
+                        className="bg-[#8BCF00] hover:bg-[#9DE000] text-black text-xs font-bold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-lg shadow-[#8BCF00]/20"
                         title="Aciona a câmera nativa do seu celular diretamente sem bloqueio"
                       >
                         <Smartphone className="w-3.5 h-3.5 stroke-[2.5]" /> Tirar Foto (Câmera Nativa)
@@ -717,10 +757,10 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => fileGalleryInputRef.current?.click()}
-                        className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] text-xs font-semibold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 border border-[#253659]"
+                        className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 border border-neutral-700"
                         title="Enviar imagem da galeria ou documento PDF"
                       >
-                        <Upload className="w-3.5 h-3.5 text-[#A7B3C9]" /> Galeria / PDF
+                        <Upload className="w-3.5 h-3.5 text-[#8BCF00]" /> Galeria / PDF
                       </button>
                     </div>
                   </div>
@@ -735,21 +775,23 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                     />
 
                     {/* Scanner Alignment Frame Overlay */}
-                    <div className="absolute inset-5 sm:inset-7 border border-[#C5CEDF]/40 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
+                    <div className="absolute inset-5 sm:inset-7 border border-[#8BCF00]/50 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
+                      {/* Corner Accents */}
                       <div className="flex justify-between">
-                        <div className="w-7 h-7 border-t-4 border-l-4 border-[#F7F2E8] rounded-tl-xl" />
-                        <div className="w-7 h-7 border-t-4 border-r-4 border-[#F7F2E8] rounded-tr-xl" />
+                        <div className="w-7 h-7 border-t-4 border-l-4 border-[#8BCF00] rounded-tl-xl" />
+                        <div className="w-7 h-7 border-t-4 border-r-4 border-[#8BCF00] rounded-tr-xl" />
                       </div>
 
+                      {/* Center Scanner Watermark Guide */}
                       <div className="text-center">
-                        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0B1120]/75 text-[#F7F2E8] text-xs font-semibold border border-[#253659] backdrop-blur-md">
+                        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/60 text-[#8BCF00] text-xs font-semibold border border-[#8BCF00]/30 backdrop-blur-md">
                           <Maximize2 className="w-3.5 h-3.5" /> Área de Captura de Documento
                         </div>
                       </div>
 
                       <div className="flex justify-between">
-                        <div className="w-7 h-7 border-b-4 border-l-4 border-[#F7F2E8] rounded-bl-xl" />
-                        <div className="w-7 h-7 border-b-4 border-r-4 border-[#F7F2E8] rounded-br-xl" />
+                        <div className="w-7 h-7 border-b-4 border-l-4 border-[#8BCF00] rounded-bl-xl" />
+                        <div className="w-7 h-7 border-b-4 border-r-4 border-[#8BCF00] rounded-br-xl" />
                       </div>
                     </div>
                   </>
@@ -758,6 +800,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
               {/* Shutter / Capture Button Controls */}
               <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
+                {/* 1. Direct native camera capture (zero permissions required on Android/iOS) */}
                 <input
                   ref={nativeCameraInputRef}
                   type="file"
@@ -767,6 +810,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                   className="hidden"
                 />
 
+                {/* 2. Gallery / File System picker (Images & PDF) */}
                 <input
                   ref={fileGalleryInputRef}
                   type="file"
@@ -778,24 +822,24 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => nativeCameraInputRef.current?.click()}
-                  className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#C5CEDF] hover:text-[#F7F2E8] text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-[#253659] transition-all flex items-center gap-2 cursor-pointer"
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-neutral-700 transition-all flex items-center gap-2 cursor-pointer shadow-xs"
                   title="Abrir aplicativo de câmera nativo do celular"
                 >
-                  <Smartphone className="w-4 h-4 text-[#A7B3C9]" />
+                  <Smartphone className="w-4 h-4 text-[#8BCF00]" />
                   <span>Câmera Nativa</span>
                 </button>
 
-                {/* Single Primary CTA in streaming camera mode */}
+                {/* Big Central Shutter Trigger Button (when streaming) */}
                 {!cameraError && isStreaming && (
                   <button
                     type="button"
                     onClick={handleCaptureSnapshot}
                     disabled={isInitializingCamera}
-                    className="w-16 h-16 rounded-full bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] flex items-center justify-center shadow-xl shadow-[#060A14]/50 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
+                    className="w-16 h-16 rounded-full bg-[#8BCF00] hover:bg-[#9DE000] text-black flex items-center justify-center shadow-xl shadow-[#8BCF00]/30 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
                     title="Capturar foto do documento"
                   >
-                    <div className="w-13 h-13 rounded-full border-2 border-[#0B1120] flex items-center justify-center">
-                      <Camera className="w-6 h-6 stroke-[#0B1120]" />
+                    <div className="w-13 h-13 rounded-full border-2 border-black flex items-center justify-center">
+                      <Camera className="w-6 h-6 fill-black stroke-black" />
                     </div>
                   </button>
                 )}
@@ -803,10 +847,10 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileGalleryInputRef.current?.click()}
-                  className="bg-[#17223B] hover:bg-[#1E2C4D] text-[#C5CEDF] hover:text-[#F7F2E8] text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-[#253659] transition-all flex items-center gap-2 cursor-pointer"
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-neutral-700 transition-all flex items-center gap-2 cursor-pointer shadow-xs"
                   title="Selecionar foto da galeria ou arquivo em PDF"
                 >
-                  <Upload className="w-4 h-4 text-[#A7B3C9]" />
+                  <Upload className="w-4 h-4 text-[#8BCF00]" />
                   <span>Galeria / PDF</span>
                 </button>
               </div>
@@ -816,20 +860,21 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           {/* Mode: Preview & Metadata Editing */}
           {mode === 'preview' && processedImageUrl && (
             <div className="space-y-4">
-              <div className="relative w-full bg-[#070B14] rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/10] border border-[#253659] flex items-center justify-center shadow-inner">
+              {/* Document Display Viewport */}
+              <div className="relative w-full bg-neutral-950 rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/10] border border-neutral-800 flex items-center justify-center shadow-inner">
                 {docFileType === 'pdf' ? (
                   <div className="text-center p-6 space-y-3">
-                    <div className="w-16 h-16 rounded-2xl bg-[#2C1822] text-[#EB8F8F] border border-[#5A2B39] flex items-center justify-center mx-auto shadow-md">
+                    <div className="w-16 h-16 rounded-2xl bg-red-500/10 text-red-400 border border-red-500/30 flex items-center justify-center mx-auto shadow-md">
                       <FileIcon className="w-8 h-8" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#2C1822] text-[#EB8F8F] border border-[#5A2B39] uppercase tracking-wider">
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 uppercase tracking-wider">
                         Documento PDF
                       </span>
-                      <p className="text-sm font-bold text-[#F7F2E8] mt-1.5 truncate max-w-sm mx-auto">
+                      <p className="text-sm font-bold text-white mt-1.5 truncate max-w-sm mx-auto">
                         {pdfFileInfo?.name || 'Documento.pdf'}
                       </p>
-                      <p className="text-xs text-[#A7B3C9] mt-0.5">
+                      <p className="text-xs text-neutral-400 mt-0.5">
                         Tamanho: {pdfFileInfo?.sizeFormatted || 'Arquivo carregado'}
                       </p>
                     </div>
@@ -847,20 +892,20 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       <button
                         type="button"
                         onClick={handleRotate}
-                        className="bg-[#0B1120]/85 hover:bg-[#111A2E] text-[#F7F2E8] text-xs font-semibold px-3 py-1.5 rounded-xl border border-[#253659] backdrop-blur-xs flex items-center gap-1.5 cursor-pointer shadow-md transition-all"
+                        className="bg-black/80 hover:bg-black text-white text-xs font-semibold px-3 py-1.5 rounded-xl border border-neutral-700 backdrop-blur-xs flex items-center gap-1.5 cursor-pointer shadow-md transition-all"
                         title="Girar 90 graus"
                       >
-                        <RotateCw className="w-3.5 h-3.5 text-[#C5CEDF]" /> Girar 90°
+                        <RotateCw className="w-3.5 h-3.5 text-[#8BCF00]" /> Girar 90°
                       </button>
 
-                      <div className="flex items-center gap-1 bg-[#0B1120]/85 p-1 rounded-xl border border-[#253659] backdrop-blur-xs shadow-md">
+                      <div className="flex items-center gap-1 bg-black/80 p-1 rounded-xl border border-neutral-700 backdrop-blur-xs shadow-md">
                         <button
                           type="button"
                           onClick={() => handleFilterChange('original')}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                             selectedFilter === 'original'
-                              ? 'bg-[#253659] text-[#F7F2E8]'
-                              : 'text-[#A7B3C9] hover:text-[#F7F2E8]'
+                              ? 'bg-[#8BCF00] text-black'
+                              : 'text-neutral-400 hover:text-white'
                           }`}
                         >
                           Original
@@ -870,8 +915,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                           onClick={() => handleFilterChange('document_contrast')}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                             selectedFilter === 'document_contrast'
-                              ? 'bg-[#253659] text-[#F7F2E8]'
-                              : 'text-[#A7B3C9] hover:text-[#F7F2E8]'
+                              ? 'bg-[#8BCF00] text-black'
+                              : 'text-neutral-400 hover:text-white'
                           }`}
                         >
                           Realce
@@ -881,8 +926,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                           onClick={() => handleFilterChange('black_and_white')}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                             selectedFilter === 'black_and_white'
-                              ? 'bg-[#253659] text-[#F7F2E8]'
-                              : 'text-[#A7B3C9] hover:text-[#F7F2E8]'
+                              ? 'bg-[#8BCF00] text-black'
+                              : 'text-neutral-400 hover:text-white'
                           }`}
                         >
                           P&B Scanner
@@ -894,11 +939,12 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               </div>
 
               {/* Form to Categorize and Name Document */}
-              <div className="bg-[#0D1527] border border-[#253659] rounded-2xl p-4 space-y-3">
+              <div className="bg-neutral-900/90 border border-neutral-800 rounded-2xl p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Document Type Selector */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#C5CEDF] flex items-center gap-1.5">
-                      <FileCheck className="w-3.5 h-3.5 text-[#A7B3C9]" />
+                    <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
+                      <FileCheck className="w-3.5 h-3.5 text-[#8BCF00]" />
                       Tipo de Documento *
                     </label>
                     <select
@@ -910,7 +956,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                           setDocTitle(getDefaultTitle(newType));
                         }
                       }}
-                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3 py-2 text-xs text-[#F7F2E8] outline-none"
+                      className="w-full bg-neutral-950 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3 py-2 text-xs text-white outline-none"
                     >
                       <option value="contrato_assinado">Contrato Assinado</option>
                       <option value="rg_cnh">RG / CNH / Identidade</option>
@@ -921,8 +967,9 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                     </select>
                   </div>
 
+                  {/* Document Title */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#C5CEDF]">
+                    <label className="text-xs font-semibold text-neutral-300">
                       Nome / Título do Arquivo *
                     </label>
                     <input
@@ -930,13 +977,14 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       value={docTitle}
                       onChange={(e) => setDocTitle(e.target.value)}
                       placeholder="Ex: Contrato de Empréstimo #01"
-                      className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3 py-2 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
+                      className="w-full bg-neutral-950 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3 py-2 text-xs text-white outline-none"
                     />
                   </div>
                 </div>
 
+                {/* Notes */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#C5CEDF]">
+                  <label className="text-xs font-semibold text-neutral-300">
                     Observações (Opcional)
                   </label>
                   <input
@@ -944,12 +992,12 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                     value={docNotes}
                     onChange={(e) => setDocNotes(e.target.value)}
                     placeholder="Ex: Assinado com firma ou data de emissão recente"
-                    className="w-full bg-[#111A2E] border border-[#253659] focus:border-[#4B669B] rounded-xl px-3 py-2 text-xs text-[#F7F2E8] placeholder-[#7C8AA6] outline-none"
+                    className="w-full bg-neutral-950 border border-neutral-800 focus:border-[#8BCF00] rounded-xl px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
 
                 {saveError && (
-                  <div className="p-2.5 rounded-xl bg-[#2C1822] border border-[#5A2B39] text-[11px] text-[#EB8F8F] flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-[#FF3B30]/10 border border-[#FF3B30]/30 text-[11px] text-[#FF3B30] flex items-center gap-2">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{saveError}</span>
                   </div>
@@ -960,19 +1008,19 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
         </div>
 
         {/* Modal Footer Controls */}
-        <div className="px-5 py-4 border-t border-[#253659] bg-[#0D1527] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-t border-neutral-800 bg-neutral-900/60 flex items-center justify-between gap-3">
           {mode === 'camera' ? (
             <>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-[#A7B3C9] hover:text-[#F7F2E8] transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
 
-              <div className="flex items-center gap-2 text-xs text-[#A7B3C9]">
-                <Shield className="w-3.5 h-3.5 text-[#A7B3C9]" />
+              <div className="flex items-center gap-2 text-xs text-neutral-400">
+                <Shield className="w-3.5 h-3.5 text-[#8BCF00]" />
                 Salva diretamente no perfil e Firestore
               </div>
             </>
@@ -982,9 +1030,9 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 type="button"
                 onClick={handleRetake}
                 disabled={isSaving}
-                className="px-4 py-2 bg-[#17223B] hover:bg-[#1E2C4D] text-[#F7F2E8] border border-[#253659] rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[#A7B3C9]" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#8BCF00]" />
                 Tirar Outra Foto / Trocar Arquivo
               </button>
 
@@ -992,7 +1040,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 type="button"
                 onClick={handleSaveToProfile}
                 disabled={isSaving}
-                className="bg-[#8BCF00] hover:bg-[#9BE00A] text-[#0B1120] font-extrabold text-xs px-6 py-2.5 rounded-xl shadow-lg shadow-[#060A14]/40 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                className="bg-[#8BCF00] hover:bg-[#9DE000] text-black font-extrabold text-xs px-6 py-2.5 rounded-xl shadow-lg shadow-[#8BCF00]/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isSaving ? (
                   <>

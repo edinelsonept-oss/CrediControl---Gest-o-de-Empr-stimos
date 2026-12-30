@@ -528,17 +528,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsAuthenticated(true);
       }
 
-      if (typeof window !== 'undefined') {
-        const providerId = user.providerData?.[0]?.providerId || '';
-        if (providerId === 'apple.com') {
-          localStorage.setItem('credicontrol_last_login_method', 'apple');
-        } else if (providerId === 'google.com') {
-          localStorage.setItem('credicontrol_last_login_method', 'google');
-        } else if (providerId === 'password') {
-          localStorage.setItem('credicontrol_last_login_method', 'email');
-        }
-      }
-
       // Run online health-check only once authenticated
       testConnection().catch(() => {});
 
